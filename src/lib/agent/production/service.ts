@@ -76,6 +76,8 @@ export interface AgentDeps {
   pipeline: BuildPipeline;
   newId: () => string;
   now?: () => number;
+  /** The user's plan limits (src/lib/plans.ts). Omitted = no limit (tests, internal use). */
+  planLimits?: (userId: string) => Promise<{ maxActiveAutomations: number }>;
 }
 
 /* ── Helpers ──────────────────────────────────────────────────────── */
@@ -306,6 +308,13 @@ export class AgentService {
       return { status: "blocked", draftId: draft.id, automationId: draft.automationId, message: userMessage("engine_unavailable", lang) };
     }
 
+    // Plan limit (Free: 2 active automations) — checked before anything is charged.
+    const limit = await this.activeLimitReached(input.userId, draft.automationId);
+    if (limit !== null) {
+      await this.d.drafts.update(input.userId, draft.id, { status: "ready", answers, selections: gate.chosen });
+      return { status: "plan_limit", draftId: draft.id, message: userMessage("plan_limit_automations", lang), limit };
+    }
+
     const balance = await this.d.credits.balance(input.userId);
     if (balance < draft.costEstimate) {
       await this.d.drafts.update(input.userId, draft.id, { status: "ready", answers, selections: gate.chosen });
@@ -487,6 +496,15 @@ export class AgentService {
     return toView(updated!);
   }
 
+  /** The plan's active-automation cap when it is already reached (not counting `ownId`), else null. */
+  private async activeLimitReached(userId: string, ownId: string | null): Promise<number | null> {
+    if (!this.d.planLimits) return null;
+    const { maxActiveAutomations } = await this.d.planLimits(userId);
+    if (!Number.isFinite(maxActiveAutomations)) return null;
+    const active = (await this.d.automations.list(userId)).filter((x) => x.status === "active" && x.id !== ownId).length;
+    return active >= maxActiveAutomations ? maxActiveAutomations : null;
+  }
+
   async resume(userId: string, automationId: string): Promise<AutomationView> {
     const a = await this.mustGet(userId, automationId);
     if (a.status === "active") return toView(a);
@@ -497,6 +515,9 @@ export class AgentService {
     const accounts = await this.d.directory.listAccounts(userId);
     const gate = checkConnections(a.appsRequired, accounts, a.selections);
     if (!gate.ok) throw new AgentUserError("needs_connection", 409, "connection missing on resume");
+    if ((await this.activeLimitReached(userId, automationId)) !== null) {
+      throw new AgentUserError("plan_limit_automations", 403, "active automation limit on resume");
+    }
     await this.d.n8n.activate(a.n8nWorkflowId);
     const message = userMessage("resumed", a.language);
     const updated = await this.d.automations.update(userId, automationId, { status: "active", lastMessage: message, selections: gate.chosen });

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, BookOpen, Zap, Shield, Settings } from "lucide-react";
+import { AGENT_BUILD_COST, AI_REPLY_COST, FREE_PLAN, STEP_COST } from "@/lib/plans";
 
 export const metadata: Metadata = {
   title: "Documentation",
@@ -66,7 +67,7 @@ const faq = [
   },
   {
     q: "How do credits work?",
-    a: "Each automation generation and execution consumes credits based on complexity. Simple 2-step automations use fewer credits than complex multi-branch workflows. You get 10 free credits on signup.",
+    a: `Each step of a successful run costs ${STEP_COST} credit, an AI reply ${AI_REPLY_COST}, and building an automation ${AGENT_BUILD_COST} (its test run included). Previews and failures cost nothing. You get ${FREE_PLAN.signupCredits} free credits on signup.`,
   },
 ];
 

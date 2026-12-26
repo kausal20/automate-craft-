@@ -1,4 +1,5 @@
 import { ArrowRight, CheckCircle2, Clock3, MessageSquare, Workflow } from "lucide-react";
+import { STEP_COST } from "@/lib/plans";
 
 const proofSteps = [
   {
@@ -79,7 +80,7 @@ export default function ProductProofSection() {
               </span>
               <div>
                 <p className="text-sm font-semibold text-white/85">Ready to test</p>
-                <p className="text-xs text-white/35">3 steps · 2 integrations · 5 credits</p>
+                <p className="text-xs text-white/35">3 steps · 2 integrations · {3 * STEP_COST} credits per run</p>
               </div>
             </div>
             <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 text-xs font-semibold text-white/45">

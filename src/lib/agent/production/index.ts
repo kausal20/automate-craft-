@@ -6,6 +6,8 @@
  * Without Supabase (local dev) storage falls back to in-memory repos.
  */
 
+import { planLimits } from "@/lib/plans";
+import { getUserCredits } from "@/lib/credit-store";
 import { isSupabaseMode } from "@/lib/env";
 import { buildProductionCatalogue, getPlanner } from "../brain";
 import { compileIrToN8n } from "../deployment/compiler";
@@ -54,6 +56,8 @@ export function getAgentService(): AgentService {
     n8n: liveN8nGateway,
     pipeline: existingBuildPipeline,
     newId: () => crypto.randomUUID(),
+    // Free plan: 2 active automations (src/lib/plans.ts). Paid plans: no cap.
+    planLimits: async (userId) => planLimits((await getUserCredits(userId)).planId),
     customApps: async (userId) => (await import("@/lib/mcp")).getMcpService().catalogueApps(userId),
     mcp: {
       resolve: async (userId, slug, operation) => (await import("@/lib/mcp")).getMcpService().resolve(userId, slug, operation),

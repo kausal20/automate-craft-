@@ -78,20 +78,8 @@ export type RefundOutcome =
 
 export type GrantOutcome = { ok: true; alreadyGranted: boolean } | { ok: false; reason: "error" | "signin_required" };
 
-export type CreditState = "ok" | "low" | "empty";
-
-/** low = 20% or less of the monthly grant left, or under 100 credits; empty = nothing left. */
-export function creditState(balance: number, monthlyGrant: number): CreditState {
-  if (balance <= 0) return "empty";
-  if (balance < 100) return "low";
-  if (monthlyGrant > 0 && balance <= monthlyGrant * 0.2) return "low";
-  return "ok";
-}
-
-export function usagePercent(monthlyUsage: number, monthlyGrant: number): number {
-  if (monthlyGrant <= 0) return 0;
-  return Math.min(100, Math.round((monthlyUsage / monthlyGrant) * 1000) / 10);
-}
+// The low-credit rule lives in src/lib/plans.ts so the browser uses the same one.
+export { creditState, usagePercent, type CreditState } from "@/lib/plans";
 
 function num(v: unknown): number {
   const n = typeof v === "string" ? Number(v) : (v as number);

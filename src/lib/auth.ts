@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import type { AuthenticatedUser } from "@/lib/automation";
 import { env, isOpenAccessMode, isSupabaseAuthEnabled, isSupabaseMode } from "@/lib/env";
+import { FREE_PLAN } from "@/lib/plans";
 import { getGuestUser } from "@/lib/guest-access";
 import { readLocalDatabase, updateLocalDatabase } from "@/lib/local-store";
 import {
@@ -156,8 +157,8 @@ async function ensureSupabaseProfile(user: {
     return;
   }
 
-  // New user — create profile with 10 free welcome credits
-  const WELCOME_CREDITS = 10;
+  // New user — create profile with the free plan's signup credits
+  const WELCOME_CREDITS = FREE_PLAN.signupCredits;
 
   const { error: insertError } = await supabaseAdmin.from("profiles").insert({
     id: user.id,
@@ -189,7 +190,7 @@ async function ensureSupabaseProfile(user: {
     type: "grant",
     amount: WELCOME_CREDITS,
     balance_after: WELCOME_CREDITS,
-    description: "Welcome bonus — 10 free credits",
+    description: `Welcome bonus — ${WELCOME_CREDITS} free credits`,
     reference_id: `welcome:${user.id}`,
     metadata: { source: "signup", plan_part: WELCOME_CREDITS, extra_part: 0 },
   });
@@ -197,12 +198,12 @@ async function ensureSupabaseProfile(user: {
   // Log in usage_logs
   await supabaseAdmin.from("usage_logs").insert({
     user_id: user.id,
-    action: "Welcome bonus — 10 free credits",
+    action: `Welcome bonus — ${WELCOME_CREDITS} free credits`,
     credits_used: 0,
     status: "Success",
   });
 
-  log.info("New user profile created with 10 welcome credits:", user.email);
+  log.info(`New user profile created with ${WELCOME_CREDITS} welcome credits:`, user.email);
 }
 
 export async function syncSupabaseProfileFromCurrentSession() {
@@ -462,12 +463,19 @@ export async function signUpWithCredentials(input: {
       name: input.name,
       passwordHash: await bcrypt.hash(input.password, 10),
       createdAt: new Date().toISOString(),
-      planCredits: 10,
+      planCredits: FREE_PLAN.signupCredits,
       extraCredits: 0,
       onboarded: false,
     };
 
     database.users.push(createdUser);
+    // The welcome grant gets its ledger row, like the Supabase signup path.
+    database.creditTransactions.unshift({
+      id: crypto.randomUUID(), userId: createdUser.id, type: "grant", amount: FREE_PLAN.signupCredits,
+      balanceAfter: FREE_PLAN.signupCredits, description: `Welcome bonus — ${FREE_PLAN.signupCredits} free credits`,
+      referenceId: `welcome:${createdUser.id}`, metadata: { plan_part: FREE_PLAN.signupCredits, extra_part: 0 },
+      createdAt: createdUser.createdAt,
+    });
     return createdUser;
   });
 

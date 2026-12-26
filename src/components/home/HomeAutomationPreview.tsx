@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AGENT_BUILD_COST, STEP_COST } from "@/lib/plans";
 import type { RefObject } from "react";
 import {
   BrainCircuit,
@@ -382,11 +383,8 @@ export default function HomeAutomationPreview({
 
                           <div className="mb-4 rounded-xl border border-accent/10 bg-accent/[0.04] py-3 px-4 text-center">
                             <p className="text-xs font-semibold text-white/30">
-                              Estimated usage: <span className="text-accent">5 credits</span> to create • ~<span className="text-accent">{
-                                1 +
-                                (result?.workflow.integrations.includes("whatsapp") ? 2 : 0) +
-                                (result?.workflow.integrations.includes("email") ? 1 : 0) +
-                                ((result?.workflow.steps || []).some(s => s.name.toLowerCase().includes("crm")) ? 1 : 0)
+                              Estimated usage: <span className="text-accent">{AGENT_BUILD_COST} credits</span> to create • ~<span className="text-accent">{
+                                Math.max(1, (result?.workflow.steps || []).length) * STEP_COST
                               } credits</span> per run
                             </p>
                           </div>

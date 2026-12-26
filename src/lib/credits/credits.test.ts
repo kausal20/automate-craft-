@@ -11,6 +11,13 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { FREE_PLAN, PLANS } from "../plans.ts";
+
+/** Signup grant and plan sizes come from the one plans config. */
+const W = FREE_PLAN.signupCredits;
+const STARTER = PLANS.starter.monthlyCredits;
+const PLUS = PLANS.plus.monthlyCredits;
+const PRO = PLANS.pro.monthlyCredits;
 
 // The local store writes to <cwd>/data — point it at a temp folder BEFORE loading it.
 const SANDBOX = mkdtempSync(path.join(tmpdir(), "ac-credits-"));
@@ -61,7 +68,7 @@ test("same reference_id deduct called twice = charged once", async () => {
   const b = await svc.reserve({ userId: u, amount: 30, referenceId: "run-1-" + u, description: "run" });
   assert.deepEqual(a, { ok: true, charged: 30, alreadyReserved: false });
   assert.deepEqual(b, { ok: true, charged: 30, alreadyReserved: true });
-  assert.equal(await svc.balance(u), 10 + 100 - 30);
+  assert.equal(await svc.balance(u), W + 100 - 30);
   assert.equal((await rows(u)).filter((r) => r.type === "deduct").length, 1);
 });
 
@@ -73,14 +80,14 @@ test("duplicate refund for the same reference refunds once", async () => {
   const r2 = await svc.refund({ userId: u, referenceId: "r-" + u, description: "back" });
   assert.deepEqual(r1, { ok: true, refunded: 4, alreadyRefunded: false });
   assert.deepEqual(r2, { ok: true, refunded: 0, alreadyRefunded: true });
-  assert.equal(await svc.balance(u), 10);
+  assert.equal(await svc.balance(u), W);
 });
 
 test("insufficient credits: nothing charged, no ledger row, plain blocked note", async () => {
   const svc = m.credits.getCreditService();
   const u = newUser();
   const r = await svc.reserve({ userId: u, amount: 999, referenceId: "big-" + u, description: "huge run" });
-  assert.deepEqual(r, { ok: false, reason: "insufficient", balance: 10 });
+  assert.deepEqual(r, { ok: false, reason: "insufficient", balance: W });
   assert.equal((await rows(u)).filter((t) => t.type === "deduct").length, 0);
   // A later real charge with the same reference is NOT blocked by the failed attempt.
   await svc.grant({ userId: u, amount: 1000, kind: "purchase", referenceId: "topup-" + u, description: "top-up" });
@@ -94,7 +101,7 @@ test("subscription grant called twice in the same month = granted once; next mon
   const nov = new Date("2026-11-15T10:00:00Z");
   assert.equal(await m.store.grantSubscriptionCredits(u, "plan_plus", nov), true);
   assert.equal(await m.store.grantSubscriptionCredits(u, "plan_plus", nov), true);
-  assert.deepEqual(await purses(u), { plan: 10 + 30000, extra: 0 });
+  assert.deepEqual(await purses(u), { plan: W + PLUS, extra: 0 });
   const subs = (await rows(u)).filter((r) => r.type === "subscription");
   assert.equal(subs.length, 1);
   assert.equal(subs[0].referenceId, `subscription:${u}:2026-11`, "one plan grant per user + month");
@@ -108,18 +115,20 @@ test("subscription grant called twice in the same month = granted once; next mon
 test("yearly plan is billed yearly but grants the MONTHLY amount per month", async () => {
   const u = newUser();
   await m.store.grantSubscriptionCredits(u, "plan_pro_yearly", new Date("2026-11-01T00:00:00Z"));
-  assert.deepEqual(await purses(u), { plan: 10 + 60000, extra: 0 });
+  assert.deepEqual(await purses(u), { plan: W + PRO, extra: 0 });
   assert.equal(await m.store.grantSubscriptionCredits(u, "plan_unknown"), false);
 });
 
-test("plans config is the single source: Starter 15000, Plus 30000, Pro 60000; local plans read from it", async () => {
-  assert.equal(m.plans.planGrant("plan_starter")!.credits, 15000);
-  assert.equal(m.plans.planGrant("plan_plus")!.credits, 30000);
-  assert.equal(m.plans.planGrant("plan_pro")!.credits, 60000);
-  assert.equal(m.plans.planGrant("plan_starter_yearly")!.credits, 15000, "yearly grants per month too");
+test("plans config is the single source: Free 200, Starter 5,000, Plus 12,000, Pro 30,000; local plans read from it", async () => {
+  assert.equal(FREE_PLAN.monthlyCredits, 200);
+  assert.equal(m.plans.planGrant("plan_starter")!.credits, 5000);
+  assert.equal(m.plans.planGrant("plan_plus")!.credits, 12000);
+  assert.equal(m.plans.planGrant("plan_pro")!.credits, 30000);
+  assert.equal(m.plans.planGrant("plan_starter_yearly")!.credits, 5000, "yearly grants per month too");
   const db = await m.local.readLocalDatabase();
-  assert.equal(db.plans.find((p) => p.id === "plan_plus")!.credits, 30000);
-  assert.equal(db.plans.find((p) => p.id === "plan_plus")!.price, "₹2000", "prices untouched");
+  assert.equal(db.plans.find((p) => p.id === "plan_plus")!.credits, 12000);
+  assert.equal(db.plans.find((p) => p.id === "plan_plus")!.price, "₹1999");
+  assert.equal(db.plans.find((p) => p.id === "plan_pro_yearly")!.price, "₹33588", "yearly bill = ₹2,799 × 12");
   const subscribe = readFileSync(fileURLToPath(new URL("../../app/api/subscribe/route.ts", import.meta.url)), "utf8");
   assert.doesNotMatch(subscribe, /credits:\s*\d/, "no duplicated plan numbers in the subscribe route");
 });
@@ -130,14 +139,14 @@ test("mixed-purse deduct (part plan, part extra) then refund = both purses resto
   const svc = m.credits.getCreditService();
   const u = newUser();
   await svc.grant({ userId: u, amount: 100, kind: "purchase", referenceId: "buy-" + u, description: "top-up" });
-  assert.deepEqual(await purses(u), { plan: 10, extra: 100 });
-  await svc.reserve({ userId: u, amount: 30, referenceId: "mix-" + u, description: "run" });
+  assert.deepEqual(await purses(u), { plan: W, extra: 100 });
+  await svc.reserve({ userId: u, amount: W + 20, referenceId: "mix-" + u, description: "run" });
   assert.deepEqual(await purses(u), { plan: 0, extra: 80 });
   const deduct = (await rows(u)).find((r) => r.type === "deduct")!;
-  assert.equal(deduct.metadata.plan_part, 10);
+  assert.equal(deduct.metadata.plan_part, W);
   assert.equal(deduct.metadata.extra_part, 20);
   await svc.refund({ userId: u, referenceId: "mix-" + u, description: "back" });
-  assert.deepEqual(await purses(u), { plan: 10, extra: 100 });
+  assert.deepEqual(await purses(u), { plan: W, extra: 100 });
 });
 
 test("purchases go to the extra purse; subscriptions to the plan purse", async () => {
@@ -145,7 +154,7 @@ test("purchases go to the extra purse; subscriptions to the plan purse", async (
   const u = newUser();
   await svc.grant({ userId: u, amount: 50, kind: "purchase", referenceId: "pp-" + u, description: "buy" });
   await svc.grant({ userId: u, amount: 70, kind: "subscription", referenceId: "ss-" + u, description: "sub" });
-  assert.deepEqual(await purses(u), { plan: 80, extra: 50 });
+  assert.deepEqual(await purses(u), { plan: W + 70, extra: 50 });
 });
 
 /* ── Runs ────────────────────────────────────────────────────────── */
@@ -158,30 +167,30 @@ test("legacy path: a failed run refunds in full; a thrown run refunds in full", 
     run: async () => ({ status: "error" }), succeeded: (r) => r.status === "success",
   });
   assert.equal(failed.ok, true);
-  assert.equal(await svc.balance(u), 10);
+  assert.equal(await svc.balance(u), W);
 
   await assert.rejects(m.guard.chargeForRun({
     userId: u, amount: 6, referenceId: "legacy-b-" + u, description: "Executed Automation", automationName: "Leads",
     run: async () => { throw new Error("boom"); }, succeeded: () => true,
   }));
-  assert.equal(await svc.balance(u), 10);
+  assert.equal(await svc.balance(u), W);
 
   const ok = await m.guard.chargeForRun({
     userId: u, amount: 6, referenceId: "legacy-c-" + u, description: "Executed Automation", automationName: "Leads",
     run: async () => ({ status: "success" }), succeeded: (r) => r.status === "success",
   });
   assert.equal(ok.ok && ok.charged, 6);
-  assert.equal(await svc.balance(u), 4);
+  assert.equal(await svc.balance(u), W - 6);
 });
 
 test("legacy path: insufficient credits never start the run and leave a plain note", async () => {
   const u = newUser();
   let ran = false;
   const r = await m.guard.chargeForRun({
-    userId: u, amount: 500, referenceId: "legacy-d-" + u, description: "Executed Automation", automationName: "Daily report",
+    userId: u, amount: W + 500, referenceId: "legacy-d-" + u, description: "Executed Automation", automationName: "Daily report",
     run: async () => { ran = true; return {}; }, succeeded: () => true,
   });
-  assert.deepEqual(r, { ok: false, reason: "insufficient", balance: 10 });
+  assert.deepEqual(r, { ok: false, reason: "insufficient", balance: W });
   assert.equal(ran, false);
   const logs = await m.store.listUsageLogsForUser(u);
   assert.ok(logs.some((l) => /“Daily report” stopped because you ran out of credits/.test(l.action)));
@@ -193,32 +202,32 @@ test("orchestrator path: a failed run is refunded in full (completed steps or no
   await svc.grant({ userId: u, amount: 90, kind: "purchase", referenceId: "o-buy-" + u, description: "buy" });
 
   await m.reserver.reserveRunCredits({ userId: u, amount: 10, referenceId: "run-a-" + u, perStep: { a: 2, b: 3, c: 5 } });
-  assert.equal(await svc.balance(u), 90);
+  assert.equal(await svc.balance(u), W + 80);
   const s1 = await m.reserver.settleRunCredits({ referenceId: "run-a-" + u, succeeded: false, completedStepIds: ["a", "b"] });
   assert.deepEqual(s1, { kept: 0, refunded: 10 }, "failed run = 0 credits, even with completed steps");
-  assert.equal(await svc.balance(u), 100);
+  assert.equal(await svc.balance(u), W + 90);
 
   await m.reserver.reserveRunCredits({ userId: u, amount: 10, referenceId: "run-b-" + u, perStep: { a: 2, b: 3, c: 5 } });
   const s2 = await m.reserver.settleRunCredits({ referenceId: "run-b-" + u, succeeded: false, completedStepIds: null });
   assert.deepEqual(s2, { kept: 0, refunded: 10 });
-  assert.equal(await svc.balance(u), 100);
+  assert.equal(await svc.balance(u), W + 90);
 
   await m.reserver.reserveRunCredits({ userId: u, amount: 10, referenceId: "run-c-" + u, perStep: { a: 10 } });
   const s3 = await m.reserver.settleRunCredits({ referenceId: "run-c-" + u, succeeded: true });
   assert.deepEqual(s3, { kept: 10, refunded: 0 });
-  assert.equal(await svc.balance(u), 90);
+  assert.equal(await svc.balance(u), W + 80);
 
   // Settling twice changes nothing.
   await m.reserver.settleRunCredits({ referenceId: "run-a-" + u, succeeded: false, completedStepIds: ["a", "b"] });
-  assert.equal(await svc.balance(u), 90);
+  assert.equal(await svc.balance(u), W + 80);
 });
 
 test("partial refund returns the extra purse first (charged last), then plan", async () => {
   const svc = m.credits.getCreditService();
   const u = newUser();
   await svc.grant({ userId: u, amount: 20, kind: "purchase", referenceId: "pr-" + u, description: "buy" });
-  await svc.reserve({ userId: u, amount: 25, referenceId: "pr-run-" + u, description: "run" }); // plan 10, extra 15
-  await svc.settle({ userId: u, referenceId: "pr-run-" + u, completedAmount: 5 }); // refund 20: 15 extra + 5 plan
+  await svc.reserve({ userId: u, amount: W + 15, referenceId: "pr-run-" + u, description: "run" }); // plan W, extra 15
+  await svc.settle({ userId: u, referenceId: "pr-run-" + u, completedAmount: W - 5 }); // refund 20: 15 extra + 5 plan
   assert.deepEqual(await purses(u), { plan: 5, extra: 20 });
 });
 
@@ -230,21 +239,24 @@ test("local mode: refunds persist and every transaction tracks balanceAfter", as
   await svc.reserve({ userId: u, amount: 3, referenceId: "lp-" + u, description: "run" });
   await svc.refund({ userId: u, referenceId: "lp-" + u, description: "back" });
   const tx = await m.store.listCreditTransactions(u);
-  assert.deepEqual(tx.map((t) => [t.type, t.balanceAfter]), [["refund", 10], ["deduct", 7], ["grant", 10]]);
-  assert.equal((await m.store.getUserCredits(u)).totalCredits, 10);
+  assert.deepEqual(tx.map((t) => [t.type, t.balanceAfter]), [["refund", W], ["deduct", W - 3], ["grant", W]]);
+  const c = await m.store.getUserCredits(u);
+  assert.equal(c.totalCredits, W);
+  assert.equal(c.monthlyUsage, 0, "a refunded charge is not usage");
 });
 
 /* ── Credit state ────────────────────────────────────────────────── */
 
-test("creditState: ok above 20%, low at/below 20% or under 100, empty at 0", () => {
+test("creditState: low at 80% of the month used (or 20% left), empty at 0, otherwise ok", () => {
   const { creditState, usagePercent } = m.credits;
-  assert.equal(creditState(3001, 15000), "ok");
-  assert.equal(creditState(3000, 15000), "low");
-  assert.equal(creditState(150, 15000), "low");
-  assert.equal(creditState(99, 0), "low");
-  assert.equal(creditState(500, 0), "ok");
-  assert.equal(creditState(0, 15000), "empty");
-  assert.equal(usagePercent(7500, 15000), 50);
+  assert.equal(creditState({ balance: 2000, monthlyUsage: 3000, monthlyGrant: 5000 }), "ok", "60% used");
+  assert.equal(creditState({ balance: 1100, monthlyUsage: 4000, monthlyGrant: 5000 }), "low", "exactly 80% used");
+  assert.equal(creditState({ balance: 1000, monthlyUsage: 0, monthlyGrant: 5000 }), "low", "20% left");
+  assert.equal(creditState({ balance: 1001, monthlyUsage: 0, monthlyGrant: 5000 }), "ok");
+  assert.equal(creditState({ balance: 0, monthlyUsage: 0, monthlyGrant: 5000 }), "empty");
+  assert.equal(creditState({ balance: 161, monthlyUsage: 159, monthlyGrant: 200 }), "ok", "free plan, 79.5% used");
+  assert.equal(creditState({ balance: 40, monthlyUsage: 160, monthlyGrant: 200 }), "low", "free plan, 80% used");
+  assert.equal(usagePercent(2500, 5000), 50);
   assert.equal(usagePercent(5, 0), 0);
 });
 
@@ -253,7 +265,10 @@ test("credits read model includes plan, monthly grant and usage", async () => {
   await m.store.grantSubscriptionCredits(u, "plan_starter", new Date());
   const c = await m.store.getUserCredits(u);
   assert.equal(c.planId, "plan_starter");
-  assert.equal(c.monthlyGrant, 15000);
+  assert.equal(c.monthlyGrant, STARTER);
+  const free = await m.store.getUserCredits(newUser());
+  assert.equal(free.planId, null);
+  assert.equal(free.monthlyGrant, FREE_PLAN.monthlyCredits, "no plan = the free plan's month");
 });
 
 /* ── Chat fee ────────────────────────────────────────────────────── */

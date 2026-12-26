@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import PageIntro from "@/components/PageIntro";
 import Link from "next/link";
+import { FREE_PLAN } from "@/lib/plans";
 import { ArrowRight, Zap, Clock, DollarSign } from "lucide-react";
 
 export const metadata: Metadata = {
@@ -139,7 +140,7 @@ export default function StartupsPage() {
         <div className="mt-20 rounded-xl border border-accent/10 bg-accent/[0.03] p-8 text-center">
           <h3 className="text-xl font-semibold text-white">Start free. No credit card.</h3>
           <p className="mt-2 text-[14px] text-white/40">
-            10 free credits on signup. Build your first automation in under 3 minutes.
+            {FREE_PLAN.signupCredits} free credits on signup. Build your first automation in under 3 minutes.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-4">
             <Link

@@ -23,7 +23,9 @@ import {
   getOAuthProvider,
   isOAuthError,
 } from "@/lib/oauth";
-import { connect, type ConnectInput } from "@/lib/connections";
+import { connect, listConnectionsForUser, type ConnectInput } from "@/lib/connections";
+import { getUserCredits } from "@/lib/credit-store";
+import { planLimits } from "@/lib/plans";
 import { accountFor } from "@/lib/connections/store";
 import { ApiKeyProvider } from "@/lib/oauth/providers/configured";
 import {
@@ -69,6 +71,20 @@ export async function POST(
     // Connecting an app (gmail, sheets, outlook...) connects its ONE account (google, microsoft...).
     const integration = accountFor(requested);
     const provider = getOAuthProvider(integration);
+
+    /* ── Plan limit (Free: 2 app connections) — reconnecting one you have is always fine ── */
+    const { maxConnectedAccounts } = planLimits((await getUserCredits(user.id)).planId);
+    if (Number.isFinite(maxConnectedAccounts)) {
+      const others = (await listConnectionsForUser(user.id)).filter(
+        (c) => c.integration !== integration && (c.status === "connected" || c.status === "expired"),
+      ).length;
+      if (others >= maxConnectedAccounts) {
+        return jsonError(
+          `The Free plan connects up to ${maxConnectedAccounts} apps. Disconnect one, or upgrade your plan, to connect this one.`,
+          403,
+        );
+      }
+    }
 
     /* ── API-key providers (WhatsApp) — store inline ───────────── */
     if (provider.capabilities.grantType === "api_key") {

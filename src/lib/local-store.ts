@@ -1,4 +1,4 @@
-import { PLAN_IDS, planGrant } from "@/lib/plans";
+import { PLAN_IDS, PLANS, planGrant, yearlyBillInr } from "@/lib/plans";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { UIMessage } from "ai";
@@ -237,15 +237,12 @@ function assertWritableRuntime() {
   }
 }
 
-/** Local plan list. Credit amounts come from src/lib/plans.ts; prices are unchanged display strings. */
-const LOCAL_PLAN_PRICES: Record<string, string> = {
-  plan_starter: "₹999",
-  plan_starter_yearly: "₹9990",
-  plan_plus: "₹2000",
-  plan_plus_yearly: "₹20000",
-  plan_pro: "₹3500",
-  plan_pro_yearly: "₹35000",
-};
+/** Local plan list: credits AND prices come from src/lib/plans.ts. */
+function localPlanPrice(id: string): string {
+  const g = planGrant(id)!;
+  const inr = g.yearly ? yearlyBillInr(g.key) : PLANS[g.key].priceMonthlyInr;
+  return `₹${inr}`;
+}
 const LOCAL_PLAN_FEATURES: Record<string, string[]> = {
   starter: ["Basic automations", "Email support"],
   plus: ["WhatsApp + Email + CRM", "Faster execution", "Priority support"],
@@ -258,9 +255,9 @@ function buildLocalPlans(): PlanRecord[] {
     return {
       id,
       name: g.name,
-      price: LOCAL_PLAN_PRICES[id],
+      price: localPlanPrice(id),
       credits: g.credits,
-      features: [`${g.credits} Credits/${g.yearly ? "year" : "month"}`, ...LOCAL_PLAN_FEATURES[g.key]],
+      features: [`${g.credits} credits/month`, ...LOCAL_PLAN_FEATURES[g.key]],
     };
   });
   plans.push({
@@ -339,7 +336,7 @@ function normalizeLocalDatabase(
       name: GUEST_USER_NAME,
       passwordHash: "guest-access-disabled",
       createdAt: new Date().toISOString(),
-      planCredits: 10,
+      planCredits: 0, // the open-access guest is not a real account and holds no credits
       extraCredits: 0,
     });
   }

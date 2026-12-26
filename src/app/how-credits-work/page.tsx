@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { ArrowLeft, Zap, BatteryCharging, RefreshCcw, LayoutTemplate, ShieldCheck, ChevronRight, CheckCircle2 } from "lucide-react";
 import Reveal from "@/components/Reveal";
+import { AGENT_BUILD_COST, AI_REPLY_COST, FREE_PLAN, LOW_CREDIT_WARN_USED_SHARE, PLANS, STEP_COST, TOP_UP } from "@/lib/plans";
+
+const fmt = (n: number) => new Intl.NumberFormat("en-IN").format(n);
 
 export const metadata = {
   title: "How Credits Work - AutomateCraft",
@@ -30,7 +33,7 @@ export default function HowCreditsWorkPage() {
             How Credits Work
           </h1>
           <p className="text-[17px] leading-relaxed text-white/60 max-w-2xl mx-auto font-medium">
-            Everything in AutomateCraft runs on a simple, transparent credit system. No complicated tiers, no arbitrary execution limits — just flexible usage.
+            Everything in AutomateCraft runs on a simple, transparent credit system. You pay only for what works — failures and previews cost nothing.
           </p>
         </section>
 
@@ -64,7 +67,7 @@ export default function HowCreditsWorkPage() {
               </div>
               <h2 className="text-xl font-bold tracking-tight text-white mb-3">Monthly cycle</h2>
               <p className="text-white/60 text-[15px] leading-relaxed flex-1">
-                Each plan gives you a fixed number of credits every month. They reset at the end of your billing cycle, so you start fresh each month.
+                Each plan gives you a fixed number of credits every month: Free {fmt(FREE_PLAN.monthlyCredits)}, Starter {fmt(PLANS.starter.monthlyCredits)}, Plus {fmt(PLANS.plus.monthlyCredits)}, Pro {fmt(PLANS.pro.monthlyCredits)}. Each month brings that month&apos;s credits.
               </p>
             </div>
           </div>
@@ -85,17 +88,17 @@ export default function HowCreditsWorkPage() {
                 </div>
                 
                 <p className="text-white/60 leading-relaxed text-[16px] mb-8 max-w-lg">
-                  Each automation uses credits based on complexity. Build cost and run cost are combined into one simple usage measure — no hidden line items.
+                  You pay for what works: every step of a successful run costs {STEP_COST} credit, an AI chat reply {AI_REPLY_COST}, and building an automation {AGENT_BUILD_COST} (its test run included). Previews are free, and anything that fails costs 0.
                 </p>
                 
                 <div className="space-y-4">
                   <div className="flex items-center gap-3 p-3 rounded-xl bg-white/5 border border-white/5 hover:bg-white/10 transition-colors max-w-md">
                     <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
-                    <p className="text-[15px] text-white/80"><strong className="text-white font-semibold">Simple automation</strong> uses fewer credits</p>
+                    <p className="text-[15px] text-white/80"><strong className="text-white font-semibold">Preview and failures</strong> cost 0 credits</p>
                   </div>
                   <div className="flex items-center gap-3 p-3 rounded-xl bg-white/5 border border-white/5 hover:bg-white/10 transition-colors max-w-md">
                     <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
-                    <p className="text-[15px] text-white/80"><strong className="text-white font-semibold">Multi-step automation</strong> uses more credits</p>
+                    <p className="text-[15px] text-white/80"><strong className="text-white font-semibold">Each step</strong> of a successful run costs {STEP_COST} credit</p>
                   </div>
                 </div>
               </div>
@@ -116,7 +119,7 @@ export default function HowCreditsWorkPage() {
                     <div className="flex items-center gap-3 text-[14px] font-medium text-white/90">
                       <div className="w-2.5 h-2.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]" /> Receives a lead
                     </div>
-                    <span className="text-[12px] font-mono text-white/40 font-bold bg-white/5 px-2 py-0.5 rounded-md">BASE</span>
+                    <span className="text-[12px] font-mono text-white/40 font-bold bg-white/5 px-2 py-0.5 rounded-md">TRIGGER · 0</span>
                   </div>
                   </Reveal>
                   <Reveal delay={0.3}>
@@ -125,7 +128,7 @@ export default function HowCreditsWorkPage() {
                     <div className="flex items-center gap-3 text-[14px] font-medium text-white/90">
                       <div className="w-2.5 h-2.5 rounded-full bg-purple-500 shadow-[0_0_8px_rgba(168,85,247,0.5)]" /> Processes Data (AI)
                     </div>
-                    <span className="text-[12px] font-mono text-white/40 font-bold bg-white/5 px-2 py-0.5 rounded-md">COMPUTE</span>
+                    <span className="text-[12px] font-mono text-white/40 font-bold bg-white/5 px-2 py-0.5 rounded-md">STEP · {STEP_COST}</span>
                   </div>
                   </Reveal>
                   <Reveal delay={0.5}>
@@ -134,7 +137,7 @@ export default function HowCreditsWorkPage() {
                     <div className="flex items-center gap-3 text-[14px] font-medium text-white/90">
                       <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" /> Sends WhatsApp Message
                     </div>
-                    <span className="text-[12px] font-mono text-white/40 font-bold bg-white/5 px-2 py-0.5 rounded-md">PREMIUM</span>
+                    <span className="text-[12px] font-mono text-white/40 font-bold bg-white/5 px-2 py-0.5 rounded-md">STEP · {STEP_COST}</span>
                   </div>
                   </Reveal>
                 </div>
@@ -142,7 +145,7 @@ export default function HowCreditsWorkPage() {
                 <div className="mt-6 pt-5 border-t border-white/5 flex justify-between items-center text-sm bg-[#111] -mx-6 -mb-6 px-6 pb-6 rounded-b-[20px]">
                   <span className="text-white/50 font-medium tracking-wide">Estimated total:</span>
                   <span className="font-bold text-accent text-[16px] tracking-tight bg-accent/10 px-3 py-1 rounded-lg border border-accent/20">
-                    ~ 5–8 Credits
+                    {2 * STEP_COST} credits per run
                   </span>
                 </div>
               </div>
@@ -166,14 +169,14 @@ export default function HowCreditsWorkPage() {
               <div>
                 <h2 className="text-2xl font-bold tracking-tight text-white mb-2">Need more credits?</h2>
                 <p className="text-white/60 leading-relaxed text-[15px] mb-5">
-                  Your automations never stop unexpectedly. If you run low, you can top up anytime or upgrade your plan to get a higher monthly allowance.
+                  We warn you once {Math.round(LOW_CREDIT_WARN_USED_SHARE * 100)}% of your monthly credits are used. If you run out, new runs wait and you&apos;re told why — nothing goes below zero. Top up or upgrade to keep going.
                 </p>
                 <div className="flex flex-wrap gap-3 text-[13px] tracking-wide font-medium">
                   <span className="px-4 py-2 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/20 shadow-sm">
                     Upgrade your plan
                   </span>
                   <span className="px-4 py-2 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/20 shadow-sm">
-                    Buy add-on credits anytime
+                    Top up: {fmt(TOP_UP.credits)} credits for ₹{TOP_UP.priceInr}
                   </span>
                 </div>
               </div>

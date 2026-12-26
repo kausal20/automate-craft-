@@ -25,7 +25,7 @@ export async function GET() {
       planId: credits.planId,
       monthlyGrant: credits.monthlyGrant,
       usagePercent: usagePercent(credits.monthlyUsage, credits.monthlyGrant),
-      creditState: creditState(credits.totalCredits, credits.monthlyGrant),
+      creditState: creditState({ balance: credits.totalCredits, monthlyUsage: credits.monthlyUsage, monthlyGrant: credits.monthlyGrant }),
       usageHistory, // Added for the Usage History Table
     });
   } catch (error) {

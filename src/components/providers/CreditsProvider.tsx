@@ -12,6 +12,7 @@ import {
 import { usePathname } from "next/navigation";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseBrowserClient } from "@/lib/supabase-browser";
+import { creditState, FREE_PLAN, usagePercent, type CreditState } from "@/lib/plans";
 
 /* LOGIC EXPLAINED:
 This provider keeps one shared credits state for the whole app. Before this,
@@ -28,6 +29,19 @@ export type CreditsState = {
   totalCredits: number;
   monthlyUsage: number;
   hasSubscription: boolean;
+  /** Active plan id (null = Free). */
+  planId: string | null;
+  /** The month's credit allowance of the active plan (Free: FREE_PLAN). */
+  monthlyGrant: number;
+  /** Share of the month's allowance used, 0–100. */
+  usagePercent: number;
+  /** ok | low (80% used) | empty. */
+  creditState: CreditState;
+  /**
+   * True only once the real balance has been loaded from the server. Until
+   * then (and after a failed load) the UI must not show 0 as if it were real.
+   */
+  known: boolean;
 };
 
 type CreditsContextValue = {
@@ -42,6 +56,11 @@ const DEFAULT_CREDITS: CreditsState = {
   totalCredits: 0,
   monthlyUsage: 0,
   hasSubscription: false,
+  planId: null,
+  monthlyGrant: FREE_PLAN.monthlyCredits,
+  usagePercent: 0,
+  creditState: "ok",
+  known: false,
 };
 
 const CreditsContext = createContext<CreditsContextValue>({
@@ -59,12 +78,22 @@ export function dispatchCreditsRefresh() {
 }
 
 function normalizeCredits(data: Partial<CreditsState> | null | undefined): CreditsState {
+  const planCredits = Number(data?.planCredits ?? 0);
+  const extraCredits = Number(data?.extraCredits ?? 0);
+  const totalCredits = Number(data?.totalCredits ?? planCredits + extraCredits);
+  const monthlyUsage = Number(data?.monthlyUsage ?? 0);
+  const monthlyGrant = Number(data?.monthlyGrant ?? FREE_PLAN.monthlyCredits);
   return {
-    planCredits: data?.planCredits ?? 0,
-    extraCredits: data?.extraCredits ?? 0,
-    totalCredits: data?.totalCredits ?? 0,
-    monthlyUsage: data?.monthlyUsage ?? 0,
+    planCredits,
+    extraCredits,
+    totalCredits,
+    monthlyUsage,
     hasSubscription: data?.hasSubscription ?? false,
+    planId: data?.planId ?? null,
+    monthlyGrant,
+    usagePercent: usagePercent(monthlyUsage, monthlyGrant),
+    creditState: creditState({ balance: totalCredits, monthlyUsage, monthlyGrant }),
+    known: true,
   };
 }
 
@@ -92,7 +121,8 @@ export function CreditsProvider({ children }: { children: ReactNode }) {
       });
 
       if (!response.ok) {
-        setCredits(DEFAULT_CREDITS);
+        // Keep the last real balance; never replace it with a made-up 0.
+        setCredits((current) => (current.known ? current : DEFAULT_CREDITS));
         return;
       }
 
@@ -100,7 +130,7 @@ export function CreditsProvider({ children }: { children: ReactNode }) {
       setCredits(normalizeCredits(data));
     } catch (error) {
       console.error("Failed to fetch credits.", error);
-      setCredits(DEFAULT_CREDITS);
+      setCredits((current) => (current.known ? current : DEFAULT_CREDITS));
     } finally {
       setLoading(false);
     }
@@ -203,12 +233,15 @@ export function CreditsProvider({ children }: { children: ReactNode }) {
             const planCredits = row.plan_credits ?? row.credits ?? 0;
             const extraCredits = row.extra_credits ?? 0;
 
+            // Balance changed: refetch so usage, warning and plan stay consistent.
             setCredits((current) => ({
               ...current,
               planCredits,
               extraCredits,
               totalCredits: planCredits + extraCredits,
+              creditState: creditState({ balance: planCredits + extraCredits, monthlyUsage: current.monthlyUsage, monthlyGrant: current.monthlyGrant }),
             }));
+            void refreshCredits();
           },
         )
         .subscribe();
@@ -218,7 +251,7 @@ export function CreditsProvider({ children }: { children: ReactNode }) {
         void supabase.removeChannel(channel);
       }
     };
-  }, [creditsEnabled, currentUserId]);
+  }, [creditsEnabled, currentUserId, refreshCredits]);
 
   const value = useMemo(
     () => ({

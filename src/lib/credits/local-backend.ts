@@ -7,7 +7,9 @@
 import { readLocalDatabase, updateLocalDatabase } from "@/lib/local-store";
 import type { CreditResult, DeductResult, LedgerBackend, LedgerRow, LedgerType } from "./service";
 
-const WELCOME_CREDITS = 10;
+import { FREE_PLAN } from "@/lib/plans";
+
+const WELCOME_CREDITS = FREE_PLAN.signupCredits;
 
 /** Create the local user row on first use (mirrors the signup welcome grant). */
 export async function ensureLocalCreditUser(userId: string): Promise<void> {
@@ -27,11 +29,11 @@ export async function ensureLocalCreditUser(userId: string): Promise<void> {
     });
     database.creditTransactions.unshift({
       id: crypto.randomUUID(), userId, type: "grant", amount: WELCOME_CREDITS, balanceAfter: WELCOME_CREDITS,
-      description: "Welcome bonus — 10 free credits", referenceId: `welcome:${userId}`, metadata: { plan_part: WELCOME_CREDITS, extra_part: 0 },
+      description: `Welcome bonus — ${WELCOME_CREDITS} free credits`, referenceId: `welcome:${userId}`, metadata: { plan_part: WELCOME_CREDITS, extra_part: 0 },
       createdAt: now,
     });
     database.usageLogs.unshift({
-      id: crypto.randomUUID(), userId, action: "Welcome bonus - 10 free credits", creditsUsed: 0, status: "Success", createdAt: now,
+      id: crypto.randomUUID(), userId, action: `Welcome bonus — ${WELCOME_CREDITS} free credits`, creditsUsed: 0, status: "Success", createdAt: now,
     });
   });
 }

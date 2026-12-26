@@ -26,7 +26,7 @@ import {
 } from "ai";
 import { getCurrentUser } from "@/lib/auth";
 import { GUEST_CREDITS_MESSAGE, getCreditService } from "@/lib/credits";
-import { ChatCharge, chatChargeFor, chatFreeTestMode, chatUltraAllowed } from "@/lib/credits/run-guard";
+import { ChatCharge, chatChargeFor, chatFreeTestMode, chatUltraAllowed, OUT_OF_CREDITS_MESSAGE } from "@/lib/credits/run-guard";
 import { getUserCredits } from "@/lib/credit-store";
 import { handleRouteError, jsonError } from "@/lib/api";
 import { env } from "@/lib/env";
@@ -410,7 +410,7 @@ export async function POST(req: Request) {
         return jsonError(GUEST_CREDITS_MESSAGE, 401);
       }
       if (!charged.ok) {
-        return handleRouteError(new Error("Not enough credits."), "Not enough credits.", 402);
+        return Response.json({ error: OUT_OF_CREDITS_MESSAGE, code: "insufficient_credits" }, { status: 402 });
       }
     }
 

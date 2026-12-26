@@ -11,7 +11,7 @@
  */
 
 import { planIncludesUltra } from "@/lib/plans";
-import { AI_REPLY_COST } from "./costs";
+import { AI_REPLY_COST, ULTRA_REPLY_COST } from "./costs";
 import { getCreditService } from "./index";
 import type { CreditService } from "./service";
 
@@ -61,12 +61,16 @@ export async function chargeForRun<T>(input: {
   return { ok: true, result, charged: reservation.charged };
 }
 
+/** Answer when the balance can't cover an action: what happened, and the way out. */
+export const OUT_OF_CREDITS_MESSAGE =
+  "Not enough credits for this. Nothing was charged. Top up or upgrade your plan to continue.";
+
 /** Answer for a run of an automation that has no real deployment (nothing simulated, nothing charged). */
 export const NOT_DEPLOYED_MESSAGE =
   "This automation isn't switched on yet, so it can't run. Nothing was charged.";
 
 export const CHAT_STANDARD_COST = AI_REPLY_COST;
-export const CHAT_ULTRA_COST = 10;
+export const CHAT_ULTRA_COST = ULTRA_REPLY_COST;
 
 /** Env-only switch, off by default, never on in production. */
 export function chatFreeTestMode(env: NodeJS.ProcessEnv = process.env): boolean {

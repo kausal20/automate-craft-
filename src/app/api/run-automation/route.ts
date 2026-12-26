@@ -17,7 +17,7 @@ import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
 import { getAutomationByIdForUser } from "@/lib/automation-store";
 import { getCreditService } from "@/lib/credits";
-import { NOT_DEPLOYED_MESSAGE } from "@/lib/credits/run-guard";
+import { NOT_DEPLOYED_MESSAGE, OUT_OF_CREDITS_MESSAGE } from "@/lib/credits/run-guard";
 import { handleRouteError, jsonError } from "@/lib/api";
 import { createLogger } from "@/lib/logger";
 import {
@@ -84,7 +84,7 @@ export async function POST(request: Request) {
       } catch (error) {
         if (error instanceof Error && /insufficient credits/i.test(error.message)) {
           await getCreditService().recordBlocked(user.id, automation.workflow.name);
-          return jsonError("Not enough credits.", 402);
+          return jsonError(OUT_OF_CREDITS_MESSAGE, 402);
         }
         throw error;
       }

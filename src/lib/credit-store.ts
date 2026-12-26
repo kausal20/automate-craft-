@@ -3,7 +3,7 @@ import { readLocalDatabase, updateLocalDatabase, type UsageLogRecord } from "@/l
 import { createSupabaseAdminClient } from "@/lib/supabase";
 import { createLogger } from "@/lib/logger";
 import { ensureLocalCreditUser, getCreditService } from "@/lib/credits";
-import { PLANS, planGrant, type PlanGrant, type PlanKey } from "@/lib/plans";
+import { FREE_PLAN, PLANS, monthlyAllowance, planGrant, type PlanGrant, type PlanKey } from "@/lib/plans";
 
 const log = createLogger("credit-store");
 
@@ -15,7 +15,7 @@ export type UserCredits = {
   hasSubscription: boolean;
   /** Active plan id, if any. */
   planId: string | null;
-  /** Monthly allowance of the active plan (0 without a plan). */
+  /** Monthly allowance of the active plan (the free plan's when there is none). */
   monthlyGrant: number;
 };
 
@@ -43,9 +43,13 @@ export async function getUserCredits(userId: string): Promise<UserCredits> {
       monthlyUsage: 0,
       hasSubscription: false,
       planId: null,
-      monthlyGrant: 0,
+      monthlyGrant: FREE_PLAN.monthlyCredits,
     };
   }
+
+  const startOfMonth = new Date();
+  startOfMonth.setUTCDate(1);
+  startOfMonth.setUTCHours(0, 0, 0, 0);
 
   if (isSupabaseMode()) {
     log.debug("Using Supabase to get user credits.");
@@ -61,28 +65,19 @@ export async function getUserCredits(userId: string): Promise<UserCredits> {
       throw new Error(error.message);
     }
 
-    const planCredits = profile?.plan_credits ?? 10;
-    const extraCredits = profile?.extra_credits ?? 0;
-    const totalCredits = planCredits + extraCredits;
+    // No profile row = no credits (never a made-up default).
+    const planCredits = Number(profile?.plan_credits ?? 0);
+    const extraCredits = Number(profile?.extra_credits ?? 0);
 
-    // Get monthly usage
-    const startOfMonth = new Date();
-    startOfMonth.setDate(1);
-    startOfMonth.setHours(0, 0, 0, 0);
-
-    const { data: usageLogs } = await supabase
-      .from("usage_logs")
-      .select("credits_used")
+    // Used this month = charges minus refunds (a refunded failure is not usage).
+    const { data: moves } = await supabase
+      .from("credit_transactions")
+      .select("type, amount")
       .eq("user_id", userId)
-      .eq("status", "Success")
+      .in("type", ["deduct", "refund"])
       .gte("created_at", startOfMonth.toISOString());
+    const monthlyUsage = netUsage((moves ?? []) as Array<{ type: string; amount: number | string }>);
 
-    const monthlyUsage = (usageLogs ?? []).reduce(
-      (sum, entry) => sum + (entry.credits_used || 0),
-      0
-    );
-
-    // Check active subscription
     const { data: activeSub } = await supabase
       .from("subscriptions")
       .select("id, plan_id")
@@ -91,11 +86,16 @@ export async function getUserCredits(userId: string): Promise<UserCredits> {
       .limit(1)
       .maybeSingle();
 
-    const hasSubscription = !!activeSub;
     const planId = (activeSub?.plan_id as string | undefined) ?? null;
-    const monthlyGrant = planId ? planGrant(planId)?.monthlyCredits ?? 0 : 0;
-
-    return { planCredits, extraCredits, totalCredits, monthlyUsage, hasSubscription, planId, monthlyGrant };
+    return {
+      planCredits,
+      extraCredits,
+      totalCredits: planCredits + extraCredits,
+      monthlyUsage,
+      hasSubscription: !!activeSub,
+      planId,
+      monthlyGrant: monthlyAllowance(planId),
+    };
   }
 
   log.debug("Using local database to get user credits.");
@@ -107,37 +107,35 @@ export async function getUserCredits(userId: string): Promise<UserCredits> {
     throw new Error("User not found");
   }
 
-  const startOfMonth = new Date();
-  startOfMonth.setDate(1);
-  startOfMonth.setHours(0, 0, 0, 0);
-
-  const monthlyUsage = database.usageLogs
-    .filter(
-      (entry) =>
-        entry.userId === userId &&
-        entry.status === "Success" &&
-        new Date(entry.createdAt) >= startOfMonth
-    )
-    .reduce((sum, entry) => sum + entry.creditsUsed, 0);
+  const monthlyUsage = netUsage(
+    database.creditTransactions.filter((t) => t.userId === userId && new Date(t.createdAt) >= startOfMonth),
+  );
 
   const activeSub = database.subscriptions.find((s) => s.userId === userId && s.status === "active");
-  const hasSubscription = !!activeSub;
   const planId = activeSub?.planId ?? null;
-  const monthlyGrant = planId ? planGrant(planId)?.monthlyCredits ?? 0 : 0;
-
-  const planCredits = user.planCredits ?? 10;
+  const planCredits = user.planCredits ?? 0;
   const extraCredits = user.extraCredits ?? 0;
-  const totalCredits = planCredits + extraCredits;
 
   return {
     planCredits,
     extraCredits,
-    totalCredits,
+    totalCredits: planCredits + extraCredits,
     monthlyUsage,
-    hasSubscription,
+    hasSubscription: !!activeSub,
     planId,
-    monthlyGrant,
+    monthlyGrant: monthlyAllowance(planId),
   };
+}
+
+/** Credits used = charges minus refunds, never below 0. */
+function netUsage(rows: ReadonlyArray<{ type: string; amount: number | string }>): number {
+  let used = 0;
+  for (const r of rows) {
+    const amount = Number(r.amount) || 0;
+    if (r.type === "deduct") used += amount;
+    else if (r.type === "refund") used -= amount;
+  }
+  return Math.max(0, used);
 }
 
 // Deductions, refunds and purchases live in the credit service (@/lib/credits).

@@ -6,6 +6,7 @@
  * contain node names, error codes, HTTP statuses, stack traces or secrets.
  */
 
+import { FREE_PLAN } from "@/lib/plans";
 import { createLogger } from "@/lib/logger";
 
 const log = createLogger("agent/production");
@@ -30,6 +31,7 @@ export type UserMessageKey =
   | "resumed"
   | "connection_lost"
   | "cannot_resume"
+  | "plan_limit_automations"
   | "unsafe_test"
   | "test_passed";
 
@@ -135,6 +137,11 @@ const MESSAGES: Record<UserMessageKey, Record<Lang, string>> = {
     en: "This automation takes a real payment, and I can't test that safely, so I won't switch it on. Nothing was charged.",
     hinglish: "Is automation mein asli payment hota hai, jise main safely test nahi kar sakta, isliye chalu nahi karunga. Koi charge nahi laga.",
     hi: "इस ऑटोमेशन में असली भुगतान होता है, जिसे मैं सुरक्षित रूप से टेस्ट नहीं कर सकता, इसलिए चालू नहीं करूँगा। कोई चार्ज नहीं लगा।",
+  },
+  plan_limit_automations: {
+    en: `The Free plan runs up to ${FREE_PLAN.maxActiveAutomations} automations at a time. Pause one, or upgrade your plan, to switch this on. Nothing was charged.`,
+    hinglish: `Free plan mein ek saath ${FREE_PLAN.maxActiveAutomations} automations chal sakte hain. Ek ko pause karein ya plan upgrade karein. Koi charge nahi laga.`,
+    hi: `फ़्री प्लान में एक साथ ${FREE_PLAN.maxActiveAutomations} ऑटोमेशन चल सकते हैं। एक को रोकें या प्लान अपग्रेड करें। कोई चार्ज नहीं लगा।`,
   },
   cannot_resume: {
     en: "This automation can't be switched on yet. It needs to pass its test first.",

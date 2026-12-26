@@ -239,6 +239,7 @@ export type ConfirmResponse =
   | { status: "needs_connection"; draftId: string; connections: ConnectionNeed[]; message: string }
   | { status: "not_confirmed"; draftId: string; message: string }
   | { status: "insufficient_credits"; draftId: string; message: string; needed: number; balance: number }
+  | { status: "plan_limit"; draftId: string; message: string; limit: number }
   | { status: "building"; draftId: string; automationId: string | null; message: string }
   | { status: "active"; draftId: string; automationId: string; message: string }
   | { status: "failed_test"; draftId: string; automationId: string; message: string }

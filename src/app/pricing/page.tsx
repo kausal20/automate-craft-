@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Brain, Check, ChevronDown, Sparkles, X, BadgeCheck, Lock, CircleDollarSign, Headphones } from "lucide-react";
+import { Brain, Check, X, BadgeCheck, Lock, CircleDollarSign, Headphones, Sparkles } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import PageIntro from "@/components/PageIntro";
 import { useGeoPricing } from "@/hooks/useGeoPricing";
+import { FREE_PLAN, PLANS, yearlyBillInr, type PlanKey } from "@/lib/plans";
 
 /* LOGIC EXPLAINED:
 The pricing page already had good visible motion, but some parts did not respect
@@ -14,21 +15,16 @@ reduced-motion preferences. This fix keeps the current look and interaction for
 most users while making movement instant or static for people who prefer less motion.
 */
 
-type CreditTier = {
-  credits: string;
-  priceMonthlyInr: number;
-  priceYearlyInr: number;
-  billedYearlyInr: number;
-  idSuffix: string;
-};
-
 type Plan = {
   idBase: string;
   name: string;
+  /** Paid plans: numbers come from src/lib/plans.ts. */
+  key?: PlanKey;
+  /** Free plan: the price is ₹0 and credits come from FREE_PLAN. */
+  free?: boolean;
   priceMonthlyLabel?: string;
   priceYearlyLabel?: string;
   billedYearlyLabel?: string;
-  creditTiers?: CreditTier[];
   audience: string;
   description: string;
   features: string[];
@@ -36,41 +32,48 @@ type Plan = {
   highlighted?: boolean;
 };
 
+const fmt = (n: number) => new Intl.NumberFormat("en-IN").format(n);
+
 const plans: Plan[] = [
   {
+    idBase: "plan_free",
+    name: "Free",
+    free: true,
+    audience: "For trying AutomateCraft",
+    description: "Start free, no card needed. Build and run your first automations.",
+    features: [
+      `${fmt(FREE_PLAN.monthlyCredits)} credits / month`,
+      `${FREE_PLAN.maxActiveAutomations} active automations`,
+      `${FREE_PLAN.maxConnectedAccounts} app connections`,
+      "Preview every automation free",
+    ],
+    cta: "Start Free",
+  },
+  {
     idBase: "plan_starter",
-
+    key: "starter",
     name: "Starter",
     audience: "For individuals starting out",
     description: "Perfect for beginners who want to automate simple tasks and explore AI automation.",
-    creditTiers: [
-      { credits: "500", priceMonthlyInr: 999, priceYearlyInr: 833, billedYearlyInr: 9990, idSuffix: "" },
-      { credits: "1000", priceMonthlyInr: 1899, priceYearlyInr: 1583, billedYearlyInr: 18990, idSuffix: "_1k" },
-      { credits: "2000", priceMonthlyInr: 3499, priceYearlyInr: 2916, billedYearlyInr: 34990, idSuffix: "_2k" },
-    ],
     features: [
-      "Simple automation workflows",
+      `${fmt(PLANS.starter.monthlyCredits)} credits / month`,
+      "Unlimited automations",
+      "All connectors",
       "Form to email alerts",
-      "Basic tool connections",
-      "Limited workflow steps",
     ],
     cta: "Get Started",
   },
   {
     idBase: "plan_plus",
+    key: "plus",
     name: "Plus",
     audience: "For growing teams",
     description: "Ideal for businesses automating leads, follow-ups, and customer communication.",
-    creditTiers: [
-      { credits: "1,500", priceMonthlyInr: 2000, priceYearlyInr: 1666, billedYearlyInr: 19990, idSuffix: "" },
-      { credits: "3,000", priceMonthlyInr: 3799, priceYearlyInr: 3166, billedYearlyInr: 37990, idSuffix: "_3k" },
-      { credits: "5,000", priceMonthlyInr: 5999, priceYearlyInr: 4999, billedYearlyInr: 59990, idSuffix: "_5k" },
-    ],
     features: [
-      "Multi-step automations",
+      `${fmt(PLANS.plus.monthlyCredits)} credits / month`,
+      "Unlimited automations",
+      "All connectors",
       "CRM and WhatsApp workflows",
-      "Multiple tool connections",
-      "Faster execution speed",
       "__ultra_thinking__",
     ],
     cta: "Get Started",
@@ -78,19 +81,15 @@ const plans: Plan[] = [
   },
   {
     idBase: "plan_pro",
+    key: "pro",
     name: "Pro",
     audience: "For advanced users",
     description: "Best for scaling businesses running multiple automations daily.",
-    creditTiers: [
-      { credits: "3,000", priceMonthlyInr: 3500, priceYearlyInr: 2916, billedYearlyInr: 34990, idSuffix: "" },
-      { credits: "5,000", priceMonthlyInr: 5499, priceYearlyInr: 4583, billedYearlyInr: 54990, idSuffix: "_5k" },
-      { credits: "10,000", priceMonthlyInr: 9999, priceYearlyInr: 8333, billedYearlyInr: 99990, idSuffix: "_10k" },
-    ],
     features: [
-      "Complex workflow automation",
+      `${fmt(PLANS.pro.monthlyCredits)} credits / month`,
+      "Unlimited automations",
+      "All connectors",
       "Conditional logic flows",
-      "High execution priority",
-      "Large scale automation",
       "__ultra_thinking__",
     ],
     cta: "Get Started",
@@ -104,7 +103,7 @@ const plans: Plan[] = [
     audience: "For high-scale needs",
     description: "For teams that need fully customized automation solutions and infrastructure.",
     features: [
-      "Unlimited workflow execution",
+      "Custom credit volume",
       "Custom automation systems",
       "Dedicated infrastructure setup",
       "Custom integrations support",
@@ -136,8 +135,6 @@ function PlanCard({
   onSelect: () => void;
 }) {
   const reduceMotion = useReducedMotion();
-  const [selectedTierIndex, setSelectedTierIndex] = useState(0);
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
   const isRecommended = Boolean(plan.highlighted);
@@ -146,21 +143,20 @@ function PlanCard({
   const showSelectedBadge = isSelected && !isRecommended;
   const showCardBadge = showRecommendedBadge || showSelectedBadge;
 
-  const activeTier = plan.creditTiers ? plan.creditTiers[selectedTierIndex] : null;
-  const currentPriceMonthly = activeTier ? formatPrice(activeTier.priceMonthlyInr) : plan.priceMonthlyLabel;
-  const currentPriceYearly = activeTier ? formatPrice(activeTier.priceYearlyInr) : plan.priceYearlyLabel;
-  const currentBilledYearly = activeTier ? `Billed ${formatPrice(activeTier.billedYearlyInr)} yearly` : plan.billedYearlyLabel;
+  const paid = plan.key ? PLANS[plan.key] : null;
+  const currentPriceMonthly = plan.free ? formatPrice(FREE_PLAN.priceMonthlyInr) : paid ? formatPrice(paid.priceMonthlyInr) : plan.priceMonthlyLabel;
+  const currentPriceYearly = plan.free ? formatPrice(FREE_PLAN.priceMonthlyInr) : paid ? formatPrice(paid.priceYearlyPerMonthInr) : plan.priceYearlyLabel;
+  const currentBilledYearly = plan.key ? `Billed ${formatPrice(yearlyBillInr(plan.key))} yearly` : plan.billedYearlyLabel;
+  const monthlyCredits = plan.free ? FREE_PLAN.monthlyCredits : paid?.monthlyCredits ?? null;
   const currentPrice = billingCycle === "yearly" ? currentPriceYearly : currentPriceMonthly;
 
   const handleSubscribeClick = () => {
-    if (plan.name === "Enterprise") {
+    if (plan.name === "Enterprise" || plan.free) {
       onSubscribe(plan.idBase);
       return;
     }
 
-    const actualPlanId = billingCycle === "yearly"
-      ? `${plan.idBase}${activeTier ? activeTier.idSuffix : ""}_yearly`
-      : `${plan.idBase}${activeTier ? activeTier.idSuffix : ""}`;
+    const actualPlanId = billingCycle === "yearly" ? `${plan.idBase}_yearly` : plan.idBase;
 
     onSubscribe(actualPlanId);
   };
@@ -285,74 +281,14 @@ function PlanCard({
           )}
         </div>
 
-        {plan.creditTiers && (
-          <div className="relative mb-6 mt-2">
-            <button
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation();
-                setIsDropdownOpen((current) => !current);
-              }}
-              className={`relative z-10 flex w-full items-center justify-between rounded-xl border bg-white/[0.03] px-4 py-3 text-sm text-white transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3b82f6] focus-visible:ring-offset-2 focus-visible:ring-offset-[#09090b] ${
-                isDropdownOpen ? "border-[#3b82f6]/30 bg-[#3b82f6]/[0.04]" : "border-white/[0.08] hover:border-white/[0.12] hover:bg-white/[0.04]"
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <div className="flex h-4 w-4 items-center justify-center rounded-full border border-white/15">
-                  <div className="h-1.5 w-1.5 rounded-full bg-accent" />
-                </div>
-                <div className="flex items-baseline gap-1">
-                  <span className="text-[14px] font-semibold">
-                    {billingCycle === "yearly" ? parseInt(activeTier!.credits.replace(",", ""), 10) * 12 : activeTier!.credits} credits
-                  </span>
-                  <span className="text-xs text-white/35">/ {billingCycle === "yearly" ? "yr" : "month"}</span>
-                </div>
-              </div>
-              <ChevronDown className={`h-4 w-4 text-white/35 transition-transform duration-200 ${isDropdownOpen ? "rotate-180" : ""}`} />
-            </button>
-
-            {isDropdownOpen && (
-              <>
-                <div className="fixed inset-0 z-40 bg-transparent" onClick={() => setIsDropdownOpen(false)} />
-                <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-50 overflow-hidden rounded-xl border border-white/[0.08] bg-[#111113] p-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.7)] backdrop-blur-xl">
-                  {plan.creditTiers.map((tier, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setSelectedTierIndex(idx);
-                        setIsDropdownOpen(false);
-                      }}
-                      className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3b82f6] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111113] ${
-                        selectedTierIndex === idx
-                          ? "bg-accent/[0.08] font-medium text-accent"
-                          : "text-white/60 hover:bg-white/[0.04] hover:text-white"
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className={`flex h-4 w-4 items-center justify-center rounded-full border transition-colors ${
-                          selectedTierIndex === idx ? "border-accent/40" : "border-white/15"
-                        }`}>
-                          {selectedTierIndex === idx && <div className="h-1.5 w-1.5 rounded-full bg-accent" />}
-                        </div>
-                        <div className="flex items-baseline gap-1">
-                          <span>
-                            {billingCycle === "yearly" ? parseInt(tier.credits.replace(",", ""), 10) * 12 : tier.credits} credits
-                          </span>
-                          <span className="text-xs opacity-40">/ {billingCycle === "yearly" ? "yr" : "month"}</span>
-                        </div>
-                      </div>
-                      {selectedTierIndex === idx && <Check className="h-4 w-4 text-accent" />}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
+        {monthlyCredits !== null && (
+          <div className="mb-6 mt-2 flex items-baseline gap-1 rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-sm text-white">
+            <span className="text-[14px] font-semibold">{fmt(monthlyCredits)} credits</span>
+            <span className="text-xs text-white/35">/ month{billingCycle === "yearly" && !plan.free ? ", every month of the year" : ""}</span>
           </div>
         )}
 
-        <p className={`text-sm leading-relaxed text-white/50 ${plan.creditTiers ? "mb-4" : "mb-8"}`}>
+        <p className={`text-sm leading-relaxed text-white/50 ${monthlyCredits !== null ? "mb-4" : "mb-8"}`}>
           {plan.description}
         </p>
 
@@ -447,6 +383,10 @@ export default function PricingPage() {
       router.push("/lets-talk");
       return;
     }
+    if (actualPlanId === "plan_free") {
+      router.push("/signup");
+      return;
+    }
 
     setSubscribing(actualPlanId);
     setSubscribeNotice(null);
@@ -530,7 +470,7 @@ export default function PricingPage() {
             {subscribeNotice}
           </p>
         )}
-        <div className="grid gap-6 lg:grid-cols-4" role="radiogroup" aria-label="Pricing plans">
+        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-5" role="radiogroup" aria-label="Pricing plans">
           {plans.map((plan, index) => (
             <PlanCard
               key={plan.name}

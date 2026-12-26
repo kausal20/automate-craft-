@@ -11,6 +11,12 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { FREE_PLAN, PLANS } from "../plans.ts";
+
+const W = FREE_PLAN.signupCredits;
+const STARTER = PLANS.starter.monthlyCredits;
+const PLUS = PLANS.plus.monthlyCredits;
+const PRO = PLANS.pro.monthlyCredits;
 
 const SANDBOX = mkdtempSync(path.join(tmpdir(), "ac-credit-audit-"));
 process.chdir(SANDBOX);
@@ -49,14 +55,14 @@ async function chatReply(u: string, ref: string) {
 test("chat regression (5 Dec 10->0): two failed replies leave the balance unchanged", async () => {
   const svc = m.credits.getCreditService();
   const u = newUser();
-  assert.equal(await svc.balance(u), 10);
+  assert.equal(await svc.balance(u), W);
   const a = await chatReply(u, `chat:a:${u}`);
   await a.fail("provider error");
   await a.finalize();
   const b = await chatReply(u, `chat:b:${u}`);
   await b.finished({ finishReason: "error", text: "" });
   await b.finalize();
-  assert.equal(await svc.balance(u), 10, "both 5-credit fees refunded");
+  assert.equal(await svc.balance(u), W, "both 5-credit fees refunded");
 });
 
 test("chat: every failure path refunds once — missing key, error, disconnect, empty reply, no finish", async () => {
@@ -70,7 +76,7 @@ test("chat: every failure path refunds once — missing key, error, disconnect, 
     async (c) => { await c.fail("stream error"); await c.fail("request error"); await c.finalize(); },
   ];
   for (const [i, run] of paths.entries()) await run(await chatReply(u, `chat:p${i}:${u}`));
-  assert.equal(await svc.balance(u), 10);
+  assert.equal(await svc.balance(u), W);
   const refunds = (await svc.findReservation(`chat:p4:${u}`)) ? 1 : 0;
   assert.equal(refunds, 1);
 });
@@ -83,7 +89,7 @@ test("chat: a finished reply with text keeps exactly 5; later failure signals do
   await c.fail("late stream close");
   await c.finalize();
   assert.equal(c.succeeded, true);
-  assert.equal(await svc.balance(u), 5);
+  assert.equal(await svc.balance(u), W - 5);
 });
 
 test("chat: the route wires refunds to every ending and Ultra is decided by plan, not the request", () => {
@@ -129,23 +135,25 @@ test("legacy run: a run that throws costs 0 and leaves the balance unchanged", a
 
 /* ── 2. Parallel overspend ────────────────────────────────────────── */
 
-test("parallel: 20 concurrent 3-credit reservations on a 10-credit balance never go below zero", async () => {
+test("parallel: 20 concurrent charges on a balance that affords 3 never go below zero", async () => {
   const svc = m.credits.getCreditService();
-  const u = newUser(); // welcome grant: 10
-  assert.equal(await svc.balance(u), 10);
+  const u = newUser(); // welcome grant: W
+  assert.equal(await svc.balance(u), W);
+  const each = Math.floor(W / 3) + 1; // 3 fit, the 4th does not
   const results = await Promise.all(
-    Array.from({ length: 20 }, (_, i) => svc.reserve({ userId: u, amount: 3, referenceId: `par:${u}:${i}`, description: "parallel" })),
+    Array.from({ length: 20 }, (_, i) => svc.reserve({ userId: u, amount: each, referenceId: `par:${u}:${i}`, description: "parallel" })),
   );
   const ok = results.filter((r) => r.ok).length;
-  assert.equal(ok, 3, "exactly floor(10/3) reservations succeed");
-  assert.equal(await svc.balance(u), 1);
+  assert.equal(ok, Math.floor(W / each), "exactly the affordable count succeeds");
+  assert.equal(await svc.balance(u), W - ok * each);
+  assert.ok((await svc.balance(u)) >= 0);
 });
 
 test("parallel: the same reference reserved 10 times at once is charged once", async () => {
   const svc = m.credits.getCreditService();
   const u = newUser();
   await Promise.all(Array.from({ length: 10 }, () => svc.reserve({ userId: u, amount: 4, referenceId: `same:${u}`, description: "dup" })));
-  assert.equal(await svc.balance(u), 6);
+  assert.equal(await svc.balance(u), W - 4);
 });
 
 /* ── 3. Double grants ─────────────────────────────────────────────── */
@@ -155,7 +163,7 @@ test("subscription: two concurrent grants for the same plan + month grant once",
   const u = newUser();
   const now = new Date("2026-12-26T10:00:00Z");
   await Promise.all([m.store.grantSubscriptionCredits(u, "plan_starter", now), m.store.grantSubscriptionCredits(u, "plan_starter", now)]);
-  assert.equal(await svc.balance(u), 10 + 15000);
+  assert.equal(await svc.balance(u), W + STARTER);
 });
 
 test("plans: no stacking — upgrade mid-month adds only the difference; downgrade and repeats add nothing", async () => {
@@ -163,14 +171,14 @@ test("plans: no stacking — upgrade mid-month adds only the difference; downgra
   const u = newUser();
   const now = new Date("2026-12-26T10:00:00Z");
   const a = await m.store.applyPlanGrant(u, "plan_starter", now);
-  assert.deepEqual(a, { ok: true, decision: { action: "grant_full", amount: 15000 } });
+  assert.deepEqual(a, { ok: true, decision: { action: "grant_full", amount: STARTER } });
   const b = await m.store.applyPlanGrant(u, "plan_pro", now);
-  assert.deepEqual(b, { ok: true, decision: { action: "grant_difference", amount: 45000 } });
+  assert.deepEqual(b, { ok: true, decision: { action: "grant_difference", amount: PRO - STARTER } });
   const c = await m.store.applyPlanGrant(u, "plan_starter", now);
   assert.deepEqual(c, { ok: true, decision: { action: "none", reason: "downgrade_next_cycle" } });
   const d = await m.store.applyPlanGrant(u, "plan_pro", now);
   assert.deepEqual(d, { ok: true, decision: { action: "none", reason: "same_plan" } });
-  assert.equal(await svc.balance(u), 10 + 60000, "never more than the top plan's month");
+  assert.equal(await svc.balance(u), W + PRO, "never more than the top plan's month");
 });
 
 test("plans: plus -> pro upgrade after starter -> plus counts every earlier grant", async () => {
@@ -181,7 +189,8 @@ test("plans: plus -> pro upgrade after starter -> plus counts every earlier gran
   await m.store.applyPlanGrant(u, "plan_plus", now);
   await m.store.applyPlanGrant(u, "plan_pro", now);
   await m.store.applyPlanGrant(u, "plan_pro", now);
-  assert.equal(await svc.balance(u), 10 + 60000);
+  assert.equal(await svc.balance(u), W + PRO);
+  void PLUS;
 });
 
 test("plans: renewal grants once per month; a replay in the same month is a no-op; downgrade applies next cycle", async () => {
@@ -192,10 +201,10 @@ test("plans: renewal grants once per month; a replay in the same month is a no-o
     m.store.applyPlanGrant(u, "plan_starter", new Date("2026-12-03T10:00:00Z")),
     m.store.applyPlanGrant(u, "plan_starter", new Date("2026-12-03T10:00:00Z")),
   ]);
-  assert.equal(await svc.balance(u), 10 + 60000 + 15000, "Dec renews at the cheaper plan, once");
-  assert.deepEqual(m.store.planGrantDecision(null, 15000), { action: "grant_full", amount: 15000 });
-  assert.deepEqual(m.store.planGrantDecision(15000, 30000), { action: "grant_difference", amount: 15000 });
-  assert.deepEqual(m.store.planGrantDecision(30000, 15000), { action: "none", reason: "downgrade_next_cycle" });
+  assert.equal(await svc.balance(u), W + PRO + STARTER, "Dec renews at the cheaper plan, once");
+  assert.deepEqual(m.store.planGrantDecision(null, STARTER), { action: "grant_full", amount: STARTER });
+  assert.deepEqual(m.store.planGrantDecision(STARTER, PLUS), { action: "grant_difference", amount: PLUS - STARTER });
+  assert.deepEqual(m.store.planGrantDecision(PLUS, STARTER), { action: "none", reason: "downgrade_next_cycle" });
 });
 
 test("top-up: a replayed request (same Idempotency-Key) grants once and reports the replay", async () => {
@@ -206,7 +215,7 @@ test("top-up: a replayed request (same Idempotency-Key) grants once and reports 
   const second = await svc.grant({ userId: u, amount: 600, kind: "purchase", referenceId: ref, description: "top-up" });
   assert.deepEqual(first, { ok: true, alreadyGranted: false });
   assert.deepEqual(second, { ok: true, alreadyGranted: true });
-  assert.equal(await svc.balance(u), 10 + 600);
+  assert.equal(await svc.balance(u), W + 600);
 });
 
 test("top-up: no key (or a bad one) gives no reference, and the route refuses the request", () => {
@@ -255,7 +264,7 @@ test("browser-decided charge routes are gone", () => {
 test("zero balance: a reservation is refused, the run never starts, balance stays 0 (never negative)", async () => {
   const svc = m.credits.getCreditService();
   const u = newUser();
-  await svc.reserve({ userId: u, amount: 10, referenceId: `drain:${u}`, description: "drain" });
+  await svc.reserve({ userId: u, amount: W, referenceId: `drain:${u}`, description: "drain" });
   assert.equal(await svc.balance(u), 0);
   let ran = false;
   const out = await m.guard.chargeForRun({
@@ -330,4 +339,118 @@ test("runs: simulated (not deployed) runs are refused and never charged", () => 
   assert.doesNotMatch(wf, /case "mock_action"/, "no fake-success step type");
   assert.match(wf, /A failed run costs 0[\s\S]{0,120}\.refund\(/);
   assert.doesNotMatch(wf, /completedAmount: calculateWorkflowCost/);
+});
+
+/* ── Phase 3: one source of truth, display truth, free limits ─────── */
+
+import { readdirSync, statSync } from "node:fs";
+
+function sourceFiles(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    const full = path.join(dir, name);
+    if (statSync(full).isDirectory()) sourceFiles(full, out);
+    else if (/\.(ts|tsx)$/.test(name) && !/\.test\.ts$/.test(name)) out.push(full);
+  }
+  return out;
+}
+
+test("numbers: the spec values live in src/lib/plans.ts", () => {
+  return import("../plans.ts").then((p) => {
+    assert.deepEqual(
+      { free: p.FREE_PLAN.monthlyCredits, signup: p.FREE_PLAN.signupCredits, autos: p.FREE_PLAN.maxActiveAutomations, apps: p.FREE_PLAN.maxConnectedAccounts },
+      { free: 200, signup: 200, autos: 2, apps: 2 },
+    );
+    assert.deepEqual(p.PLANS, {
+      starter: { name: "Starter", monthlyCredits: 5000, priceMonthlyInr: 999, priceYearlyPerMonthInr: 799 },
+      plus: { name: "Plus", monthlyCredits: 12000, priceMonthlyInr: 1999, priceYearlyPerMonthInr: 1599 },
+      pro: { name: "Pro", monthlyCredits: 30000, priceMonthlyInr: 3499, priceYearlyPerMonthInr: 2799 },
+    });
+    assert.deepEqual({ ...p.TOP_UP }, { id: "topup_2000", credits: 2000, priceInr: 299 });
+    assert.deepEqual([p.STEP_COST, p.AI_REPLY_COST, p.AGENT_BUILD_COST, p.PREVIEW_COST], [1, 5, 50, 0]);
+    assert.equal(p.LOW_CREDIT_WARN_USED_SHARE, 0.8);
+    assert.equal(p.yearlyBillInr("starter"), 799 * 12);
+    assert.equal(p.monthlyAllowance(null), 200);
+    assert.equal(p.monthlyAllowance("plan_plus_yearly"), 12000);
+    assert.deepEqual(p.planLimits(null), { name: "Free", priceMonthlyInr: 0, monthlyCredits: 200, signupCredits: 200, maxActiveAutomations: 2, maxConnectedAccounts: 2 });
+    assert.equal(p.planLimits("plan_starter").maxActiveAutomations, Infinity);
+    assert.equal(p.planGrant("plan_starter_1k"), null, "tier plan ids are gone");
+  });
+});
+
+test("numbers: grep proof — no old or conflicting credit numbers anywhere in src", () => {
+  const root = fileURLToPath(new URL("../../", import.meta.url));
+  const bad = [
+    /\b(15000|60000|15,000|60,000)\b/, /\b500 credits\b/i, /\b1,500 credits\b/i, /₹ ?2,?000\b/, /₹ ?3,?500\b/,
+    /PRICE_PER_CREDIT/, /idSuffix|creditTiers/, /"_(1k|2k|3k|5k|10k)"/, /pkg_\d/, /\b10 (free |welcome )?credits\b/i, /5–8 Credits/,
+    /WELCOME_CREDITS = 10\b/, /planCredits: 10\b/,
+  ];
+  const hits: string[] = [];
+  for (const file of sourceFiles(root)) {
+    const rel = path.relative(root, file).replace(/\\/g, "/");
+    if (rel === "lib/plans.ts" || rel.startsWith("lib/ai/prompts/")) continue; // the source itself; prompt-file comments name the Ultra cost
+    readFileSync(file, "utf8").split("\n").forEach((line, i) => {
+      if (bad.some((re) => re.test(line))) hits.push(`${rel}:${i + 1}: ${line.trim().slice(0, 100)}`);
+    });
+  }
+  assert.deepEqual(hits, []);
+});
+
+test("numbers: pages, modal and routes import the one source", () => {
+  for (const f of ["app/pricing/page.tsx", "app/how-credits-work/page.tsx", "components/dashboard/BuyCreditsModal.tsx",
+    "app/api/buy-credits/route.ts", "lib/local-store.ts", "lib/credits/local-backend.ts", "lib/auth.ts", "app/docs/page.tsx"]) {
+    assert.match(src(f), /from "@\/lib\/plans"/, `${f} imports @/lib/plans`);
+  }
+  assert.match(src("lib/workflow/cost/calculator.ts"), /from "@\/lib\/credits\/costs"/);
+  const buy = src("app/api/buy-credits/route.ts");
+  assert.match(buy, /if \(packageId !== TOP_UP\.id\)/);
+  assert.match(buy, /const creditsToAdd = TOP_UP\.credits;/);
+  assert.doesNotMatch(buy, /customCredits/);
+});
+
+test("display: no random or made-up numbers on the credits page; real APIs only", () => {
+  const page = src("app/dashboard/credits/page.tsx");
+  assert.doesNotMatch(page, /Math\.random|\$\d|tokens|Live Telemetry|Support Ticket Router/);
+  assert.match(page, /fetch\("\/api\/credit-transactions"/);
+  assert.match(page, /useCredits\(\)/);
+  assert.match(page, /No credit movements yet/);
+  assert.match(page, /couldn&apos;t load your credit history/);
+});
+
+test("display: the pill never shows a fake 0 while loading; usage bar divides by the month's grant", () => {
+  const provider = src("components/providers/CreditsProvider.tsx");
+  assert.match(provider, /known: false/);
+  assert.match(provider, /current\.known \? current : DEFAULT_CREDITS/, "a failed reload keeps the last real balance");
+  const pill = src("components/CreditsDropdown.tsx");
+  assert.match(pill, /known \? fmt\(Math\.max\(credits\.totalCredits, 0\)\) : "—"/);
+  assert.doesNotMatch(pill, /monthlyUsage \/ credits\.totalCredits/);
+  assert.match(pill, /credits\.usagePercent/);
+  assert.match(src("components/chat/ChatWrapper.tsx"), /<CreditNotice \/>/);
+  for (const f of ["components/CreditsDropdown.tsx", "components/chat/CreditNotice.tsx", "app/dashboard/credits/page.tsx"]) {
+    assert.match(src(f), /creditWarningText/, `${f} shows the shared warning`);
+  }
+});
+
+test("display: warning text appears for low and empty only, never while unknown", async () => {
+  const { creditWarningText } = await import("../plans.ts");
+  assert.equal(creditWarningText("ok", true), null);
+  assert.equal(creditWarningText("low", false), null);
+  assert.match(creditWarningText("low", true)!, /80%/);
+  assert.match(creditWarningText("empty", true)!, /out of credits/);
+});
+
+test("free limits: confirm and resume refuse the 3rd active automation on Free, before any charge", () => {
+  const svc = src("lib/agent/production/service.ts");
+  const limit = svc.indexOf("const limit = await this.activeLimitReached(input.userId, draft.automationId);");
+  assert.ok(limit > 0);
+  assert.ok(limit < svc.indexOf("const reserved = await this.d.credits.reserve("), "limit checked before the reservation");
+  assert.match(svc, /throw new AgentUserError\("plan_limit_automations", 403/);
+  assert.match(src("lib/agent/production/index.ts"), /planLimits: async \(userId\) => planLimits\(\(await getUserCredits\(userId\)\)\.planId\)/);
+  const connect = src("app/api/connections/[integration]/connect/route.ts");
+  assert.match(connect, /maxConnectedAccounts/);
+  assert.match(connect, /c\.integration !== integration/, "reconnecting an existing app is always allowed");
+});
+
+test("zero credits: chat answers 402 with a top-up / upgrade message; nothing goes negative", () => {
+  assert.match(m.guard.OUT_OF_CREDITS_MESSAGE, /Nothing was charged\. Top up or upgrade/);
+  assert.match(src("app/api/chat/route.ts"), /error: OUT_OF_CREDITS_MESSAGE, code: "insufficient_credits" \}, \{ status: 402 \}/);
 });
