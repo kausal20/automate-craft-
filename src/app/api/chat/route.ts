@@ -25,7 +25,7 @@ import {
   type UIMessage,
 } from "ai";
 import { getCurrentUser } from "@/lib/auth";
-import { getCreditService } from "@/lib/credits";
+import { GUEST_CREDITS_MESSAGE, getCreditService } from "@/lib/credits";
 import { chatChargeFor, chatFreeTestMode } from "@/lib/credits/run-guard";
 import { handleRouteError, jsonError } from "@/lib/api";
 import { env } from "@/lib/env";
@@ -397,6 +397,9 @@ export async function POST(req: Request) {
         referenceId: `chat:${requestId}`,
         description: ultraThinking ? "Ultra Chat Generation" : "Chat Generation",
       });
+      if (!charged.ok && charged.reason === "signin_required") {
+        return jsonError(GUEST_CREDITS_MESSAGE, 401);
+      }
       if (!charged.ok) {
         return handleRouteError(new Error("Not enough credits."), "Not enough credits.", 402);
       }

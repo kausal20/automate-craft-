@@ -13,6 +13,7 @@
  */
 
 import { createLogger } from "@/lib/logger";
+import { GUEST_USER_ID } from "@/lib/guest-access";
 
 const log = createLogger("credits/service");
 
@@ -60,13 +61,22 @@ export interface LedgerBackend {
 export type ReserveOutcome =
   | { ok: true; charged: number; alreadyReserved: boolean }
   | { ok: false; reason: "insufficient"; balance: number }
+  /** Open-access guest (no real account): credits can never be spent or granted. */
+  | { ok: false; reason: "signin_required" }
   | { ok: false; reason: "error" };
+
+export const GUEST_CREDITS_MESSAGE = "Please sign in to use credits. Nothing was charged.";
+
+/** The shared open-access guest is not a real account and never moves credits. */
+export function isGuestUser(userId: string): boolean {
+  return userId === GUEST_USER_ID;
+}
 
 export type RefundOutcome =
   | { ok: true; refunded: number; alreadyRefunded: boolean }
   | { ok: false; reason: "no_reservation" | "error" };
 
-export type GrantOutcome = { ok: true; alreadyGranted: boolean } | { ok: false; reason: "error" };
+export type GrantOutcome = { ok: true; alreadyGranted: boolean } | { ok: false; reason: "error" | "signin_required" };
 
 export type CreditState = "ok" | "low" | "empty";
 
@@ -112,6 +122,7 @@ export class CreditService {
     metadata?: Record<string, unknown>;
   }): Promise<ReserveOutcome> {
     if (!input.referenceId) throw new Error("reserve() needs a referenceId");
+    if (isGuestUser(input.userId)) return { ok: false, reason: "signin_required" };
     if (input.amount <= 0) return { ok: true, charged: 0, alreadyReserved: false };
     const r = await this.backend.deduct({ ...input, metadata: input.metadata ?? {} });
     switch (r.status) {
@@ -195,6 +206,7 @@ export class CreditService {
     metadata?: Record<string, unknown>;
   }): Promise<GrantOutcome> {
     if (!input.referenceId) throw new Error("grant() needs a referenceId");
+    if (isGuestUser(input.userId)) return { ok: false, reason: "signin_required" };
     if (input.amount <= 0) return { ok: true, alreadyGranted: false };
     const toPlan = input.kind === "subscription" || input.kind === "grant" ? input.amount : 0;
     const r = await this.backend.credit({

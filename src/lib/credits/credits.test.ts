@@ -275,8 +275,8 @@ const read = (rel: string) => readFileSync(path.join(SRC, rel), "utf8");
 
 test("no direct deductCredits / buyCredits callers remain; reserver has no post-hoc tagging", () => {
   const files = [
-    "app/api/chat/route.ts", "app/api/generate-automation/route.ts", "app/api/use-build-credit/route.ts",
-    "app/api/use-run-credit/route.ts", "app/api/run-automation/route.ts", "app/api/run-workflow/route.ts",
+    "app/api/chat/route.ts", "app/api/generate-automation/route.ts",
+    "app/api/run-automation/route.ts", "app/api/run-workflow/route.ts",
     "app/api/webhook/[id]/route.ts", "app/api/subscribe/route.ts", "app/api/buy-credits/route.ts",
     "lib/execution/credits/reserver.ts", "lib/workflow-credits.ts", "lib/agent/production/live.ts", "lib/credit-store.ts",
   ];

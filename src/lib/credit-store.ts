@@ -34,11 +34,12 @@ export type CreditTransaction = {
 export async function getUserCredits(userId: string): Promise<UserCredits> {
   log.info("Fetching user credits for user:", userId);
 
+  // The open-access guest is not a real account: it shows (and can spend) nothing.
   if (userId === "guest-user") {
     return {
-      planCredits: 10,
+      planCredits: 0,
       extraCredits: 0,
-      totalCredits: 10,
+      totalCredits: 0,
       monthlyUsage: 0,
       hasSubscription: false,
       planId: null,

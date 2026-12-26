@@ -40,7 +40,7 @@ export const localLedgerBackend: LedgerBackend = {
   name: "local",
 
   async balance(userId) {
-    if (userId === "guest-user") return { plan: 10, extra: 0 };
+    if (userId === "guest-user") return { plan: 0, extra: 0 }; // the open-access guest holds no credits
     await ensureLocalCreditUser(userId);
     const db = await readLocalDatabase();
     const u = db.users.find((x) => x.id === userId);
@@ -48,7 +48,8 @@ export const localLedgerBackend: LedgerBackend = {
   },
 
   async deduct({ userId, amount, referenceId, description, metadata }): Promise<DeductResult> {
-    if (userId === "guest-user") return { status: "ok", planPart: 0, extraPart: 0, balanceAfter: 10 };
+    // Never free: the open-access guest cannot be charged (CreditService refuses it first).
+    if (userId === "guest-user") return { status: "error", message: "Guest accounts cannot use credits." };
     await ensureLocalCreditUser(userId);
     return updateLocalDatabase((db): DeductResult => {
       if (db.creditTransactions.some((t) => t.referenceId === referenceId && t.type === "deduct")) return { status: "duplicate" };
@@ -76,7 +77,7 @@ export const localLedgerBackend: LedgerBackend = {
   },
 
   async credit({ userId, amount, toPlan, referenceId, type, description, metadata }): Promise<CreditResult> {
-    if (userId === "guest-user") return { status: "ok", balanceAfter: 10 };
+    if (userId === "guest-user") return { status: "error", message: "Guest accounts cannot hold credits." };
     await ensureLocalCreditUser(userId);
     return updateLocalDatabase((db): CreditResult => {
       if (db.creditTransactions.some((t) => t.referenceId === referenceId && t.type === type)) return { status: "duplicate" };

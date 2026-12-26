@@ -439,6 +439,7 @@ export default function PricingPage() {
   const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">("monthly");
   const [subscribing, setSubscribing] = useState<string | null>(null);
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
+  const [subscribeNotice, setSubscribeNotice] = useState<string | null>(null);
   const { formatPrice } = useGeoPricing();
 
   const handleSubscribe = async (actualPlanId: string) => {
@@ -448,6 +449,7 @@ export default function PricingPage() {
     }
 
     setSubscribing(actualPlanId);
+    setSubscribeNotice(null);
     try {
       const response = await fetch("/api/subscribe", {
         method: "POST",
@@ -459,9 +461,14 @@ export default function PricingPage() {
         router.push("/signup");
       } else if (response.ok) {
         router.push("/dashboard");
+      } else {
+        // 501 = payments are not open yet; nothing was charged or granted.
+        const json = (await response.json().catch(() => ({}))) as { error?: string };
+        setSubscribeNotice(json.error ?? "This plan could not be started. Nothing was charged.");
       }
     } catch (error) {
       console.error(error);
+      setSubscribeNotice("We couldn't reach AutomateCraft. Nothing was charged.");
     } finally {
       setSubscribing(null);
     }
@@ -518,6 +525,11 @@ export default function PricingPage() {
       </div>
 
       <section className="mx-auto max-w-[1400px] px-6 pb-24">
+        {subscribeNotice && (
+          <p role="status" className="mb-6 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-center text-[14px] text-amber-200">
+            {subscribeNotice}
+          </p>
+        )}
         <div className="grid gap-6 lg:grid-cols-4" role="radiogroup" aria-label="Pricing plans">
           {plans.map((plan, index) => (
             <PlanCard

@@ -1,8 +1,17 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { grantSubscriptionCredits } from "@/lib/credit-store";
+import { isAdminGrantAllowed, paymentsNotOpenResponse } from "@/lib/credits/payment-gate";
 import { planGrant } from "@/lib/plans";
 
+/**
+ * POST /api/subscribe
+ *
+ * Plans are only granted after a VERIFIED payment. Until the Razorpay webhook
+ * exists, every normal request gets 501 "payments opening soon" and nothing
+ * is granted. The only exception is a manual admin grant (server env allow-list,
+ * see src/lib/credits/payment-gate.ts).
+ */
 export async function POST(request: Request) {
   try {
     const user = await getCurrentUser();
@@ -11,23 +20,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { planId } = await request.json();
-
-    if (!planId) {
-      return NextResponse.json({ error: "Missing planId" }, { status: 400 });
+    if (!isAdminGrantAllowed(user)) {
+      return paymentsNotOpenResponse();
     }
 
-    // Credit amounts come from the one plans config (src/lib/plans.ts).
+    const { planId } = await request.json();
     const config = typeof planId === "string" ? planGrant(planId) : null;
     if (!config) {
       return NextResponse.json({ error: "Invalid plan" }, { status: 400 });
     }
-    const planName = config.name;
-    const planCredits = config.credits;
 
     // Idempotent per user + plan + calendar month.
     const success = await grantSubscriptionCredits(user.id, planId);
-
     if (!success) {
       return NextResponse.json({ error: "Subscription failed" }, { status: 400 });
     }
@@ -35,14 +39,11 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       planId,
-      planName,
-      creditsGranted: planCredits,
+      planName: config.name,
+      creditsGranted: config.credits,
     });
   } catch (error) {
     console.error("Failed to subscribe to plan:", error);
-    return NextResponse.json(
-      { error: "Internal Server Error" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }

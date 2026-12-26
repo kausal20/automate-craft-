@@ -18,7 +18,7 @@ import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
 import { runAutomationForUser } from "@/lib/execution-engine";
 import { getAutomationByIdForUser } from "@/lib/automation-store";
-import { getCreditService } from "@/lib/credits";
+import { GUEST_CREDITS_MESSAGE, getCreditService } from "@/lib/credits";
 import { chargeForRun } from "@/lib/credits/run-guard";
 import { handleRouteError, jsonError } from "@/lib/api";
 import { createLogger } from "@/lib/logger";
@@ -122,6 +122,7 @@ export async function POST(request: Request) {
         succeeded: (run) => run.status === "success",
       });
       if (!charged.ok) {
+        if (charged.reason === "signin_required") return jsonError(GUEST_CREDITS_MESSAGE, 401);
         return jsonError(charged.reason === "insufficient" ? "Not enough credits." : "Could not reserve credits.", 402);
       }
       return Response.json({ run: charged.result, mode: "legacy" });

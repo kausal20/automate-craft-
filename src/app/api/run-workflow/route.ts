@@ -152,27 +152,30 @@ export async function POST(request: Request) {
   log.info("Request received.");
 
   try {
+    // Every request needs a signed-in user, and the session user is the ONLY
+    // one ever charged. A body.userId that differs from the session is refused.
+    const sessionUser = await getCurrentUser();
+    if (!sessionUser) {
+      return Response.json({ success: false, steps: [], error: "Authentication required." }, { status: 401 });
+    }
+
     const body = requestSchema.parse(await request.json());
     const steps = body.workflow?.steps ?? body.steps ?? [];
 
-    // The user to charge comes from the session, never from the request body:
-    // a body.userId could otherwise spend another user's credits.
-    if (body.userId) {
-      const sessionUser = await getCurrentUser();
-      if (!sessionUser || sessionUser.id !== body.userId) {
-        return Response.json({ success: false, steps: [], error: "Not allowed." }, { status: 403 });
-      }
+    if (body.userId && body.userId !== sessionUser.id) {
+      return Response.json({ success: false, steps: [], error: "Not allowed." }, { status: 403 });
     }
+    const userId = sessionUser.id;
 
     log.debug("Workflow execution started.", {
-      userId: body.userId ?? "anonymous",
+      userId,
       stepCount: steps.length,
     });
 
     // --- Create workflow run record ---
     try {
       runRecord = await createWorkflowRun({
-        userId: body.userId ?? null,
+        userId,
         workflowId: body.workflowId ?? null,
       });
       log.info("Workflow run created.", { runId: runRecord.id });
@@ -181,14 +184,14 @@ export async function POST(request: Request) {
       log.warn("Could not create workflow run record.", trackingError);
     }
 
-    // --- Credit gate: check & deduct before execution ---
-    if (body.userId) {
-      const creditCheck = await checkCredits(body.userId, steps.length);
+    // --- Credit gate: check & deduct before execution (always) ---
+    {
+      const creditCheck = await checkCredits(userId, steps.length);
 
       if (!creditCheck.allowed) {
-        await getCreditService().recordBlocked(body.userId, null);
+        await getCreditService().recordBlocked(userId, null);
         log.warn("Workflow blocked: insufficient credits.", {
-          userId: body.userId,
+          userId,
           cost: creditCheck.cost,
           available: creditCheck.currentCredits,
         });
@@ -217,9 +220,9 @@ export async function POST(request: Request) {
 
       // Deduct credits
       creditReference = runRecord?.id ?? `run-workflow:${crypto.randomUUID()}`;
-      chargedUserId = body.userId;
+      chargedUserId = userId;
       creditResult = await deductWorkflowCredits({
-        userId: body.userId,
+        userId,
         cost: creditCheck.cost,
         referenceId: creditReference,
       });

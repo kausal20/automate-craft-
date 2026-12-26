@@ -1,16 +1,29 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { actionReference, getCreditService } from "@/lib/credits";
+import { isAdminGrantAllowed, paymentsNotOpenResponse } from "@/lib/credits/payment-gate";
 
 const PRICE_PER_CREDIT = 1.8;
 const MAX_CUSTOM_PRICE_INR = 100000;
 
+/**
+ * POST /api/buy-credits
+ *
+ * Top-ups are only granted after a VERIFIED payment. Until the Razorpay
+ * webhook exists, every normal request gets 501 and nothing is granted. Only
+ * a manual admin grant (server env allow-list) passes. Package numbers are
+ * replaced in Phase 3 (one source of truth).
+ */
 export async function POST(request: Request) {
   try {
     const user = await getCurrentUser();
 
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (!isAdminGrantAllowed(user)) {
+      return paymentsNotOpenResponse();
     }
 
     const { packageId, customCredits } = await request.json();

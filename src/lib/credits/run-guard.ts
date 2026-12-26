@@ -15,6 +15,7 @@ import { getCreditService } from "./index";
 export type ChargedRun<T> =
   | { ok: true; result: T; charged: number }
   | { ok: false; reason: "insufficient"; balance: number }
+  | { ok: false; reason: "signin_required" }
   | { ok: false; reason: "error" };
 
 export async function chargeForRun<T>(input: {
@@ -38,6 +39,7 @@ export async function chargeForRun<T>(input: {
       await credits.recordBlocked(input.userId, input.automationName);
       return { ok: false, reason: "insufficient", balance: reservation.balance };
     }
+    if (reservation.reason === "signin_required") return { ok: false, reason: "signin_required" };
     return { ok: false, reason: "error" };
   }
 
