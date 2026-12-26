@@ -1,5 +1,5 @@
 import { PLAN_IDS, PLANS, planGrant, yearlyBillInr } from "@/lib/plans";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { UIMessage } from "ai";
 import type {
@@ -367,7 +367,28 @@ export async function readLocalDatabase(): Promise<LocalDatabase> {
 export async function writeLocalDatabase(database: LocalDatabase) {
   log.debug("Writing local database to disk.");
   await ensureStorage();
-  await writeFile(STORAGE_FILE, JSON.stringify(database, null, 2), "utf8");
+  await writeFileAtomic(STORAGE_FILE, JSON.stringify(database, null, 2));
+}
+
+/**
+ * Write to a temp file, then rename it over the real one. Readers never see a
+ * half-written file (an in-place write let a concurrent read parse truncated
+ * JSON, which surfaced as random "Authentication required" answers under load).
+ */
+async function writeFileAtomic(file: string, content: string) {
+  const tmp = `${file}.${process.pid}.${Date.now()}.${crypto.randomUUID()}.tmp`;
+  await writeFile(tmp, content, "utf8");
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await rename(tmp, file);
+      return;
+    } catch (error) {
+      // Windows can briefly refuse the replace while a reader has the file open.
+      const code = (error as NodeJS.ErrnoException).code;
+      if ((code !== "EPERM" && code !== "EACCES" && code !== "EBUSY") || attempt >= 20) throw error;
+      await new Promise((r) => setTimeout(r, 10 * (attempt + 1)));
+    }
+  }
 }
 
 // --- Async mutex to serialize concurrent writes ---
