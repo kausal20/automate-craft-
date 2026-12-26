@@ -454,3 +454,43 @@ test("zero credits: chat answers 402 with a top-up / upgrade message; nothing go
   assert.match(m.guard.OUT_OF_CREDITS_MESSAGE, /Nothing was charged\. Top up or upgrade/);
   assert.match(src("app/api/chat/route.ts"), /error: OUT_OF_CREDITS_MESSAGE, code: "insufficient_credits" \}, \{ status: 402 \}/);
 });
+
+/* ── Phase 4: found during the local demo ─────────────────────────── */
+
+test("local store: reads running alongside writes never see a half-written file", async () => {
+  const local = await import("../local-store.ts");
+  const svc = m.credits.getCreditService();
+  const u = newUser();
+  await svc.balance(u);
+  const errors: unknown[] = [];
+  const reads = Array.from({ length: 60 }, () => local.readLocalDatabase().catch((e) => { errors.push(e); }));
+  const writes = Array.from({ length: 30 }, (_, i) =>
+    svc.grant({ userId: u, amount: 1, kind: "bonus", referenceId: `atomic:${u}:${i}`, description: "atomic write check" }),
+  );
+  await Promise.all([...reads, ...writes]);
+  assert.deepEqual(errors, [], "no read failed to parse the database");
+  assert.equal(await svc.balance(u), W + 30);
+  assert.match(src("lib/local-store.ts"), /await rename\(tmp, file\)/);
+});
+
+test("local auth: a local session reports emailVerified, so the dashboard opens (no /verify-email loop)", () => {
+  const auth = src("lib/auth.ts");
+  const i = auth.indexOf('mode: "local",\n      onboarded: !!user.onboarded,');
+  const j = auth.indexOf('mode: "local",\r\n      onboarded: !!user.onboarded,');
+  const at = i >= 0 ? i : j;
+  assert.ok(at > 0, "local user object found");
+  assert.match(auth.slice(at, at + 260), /emailVerified: true/);
+});
+
+test("references: a reference already charged to another user never counts as paid for this one", async () => {
+  const svc = m.credits.getCreditService();
+  const a = newUser();
+  const b = newUser();
+  const ref = `shared-ref:${a}`;
+  assert.deepEqual(await svc.reserve({ userId: a, amount: 7, referenceId: ref, description: "A" }), { ok: true, charged: 7, alreadyReserved: false });
+  assert.deepEqual(await svc.reserve({ userId: b, amount: 7, referenceId: ref, description: "B" }), { ok: false, reason: "error" });
+  assert.equal(await svc.balance(b), W, "B got nothing for free and paid nothing");
+  const refund = await svc.refund({ userId: b, referenceId: ref, description: "B tries to refund A's charge" });
+  assert.equal(refund.ok, false);
+  assert.equal(await svc.balance(a), W - 7, "A's charge is untouched");
+});

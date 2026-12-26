@@ -118,6 +118,11 @@ export class CreditService {
         return { ok: true, charged: input.amount, alreadyReserved: false };
       case "duplicate": {
         const row = await this.backend.find(input.referenceId, "deduct");
+        // A reference already charged to ANOTHER user is never "already paid" for this one.
+        if (row && row.userId !== input.userId) {
+          log.error("Reserve refused: reference already used by another user.", { referenceId: input.referenceId });
+          return { ok: false, reason: "error" };
+        }
         return { ok: true, charged: row ? num(row.amount) : input.amount, alreadyReserved: true };
       }
       case "insufficient":

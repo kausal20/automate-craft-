@@ -81,7 +81,7 @@ export default function CreditsPage() {
               an AI reply {AI_REPLY_COST}, building an automation {AGENT_BUILD_COST}. Previews and failures cost 0.
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex shrink-0 gap-2 whitespace-nowrap">
             <button
               type="button"
               onClick={() => setBuyOpen(true)}

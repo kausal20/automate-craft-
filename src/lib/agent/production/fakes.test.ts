@@ -174,6 +174,9 @@ export function geminiReturning(plan: unknown): typeof fetch {
     })) as typeof fetch;
 }
 
+/** Ids are unique across every harness in a test run (like real UUIDs), never reused between users. */
+let idSeq = 0;
+
 export function harness(opts: { plan?: BrainPlan | null; credits?: Record<string, number>; catalogue?: AppCatalogue; ledger?: CreditLedger; customApps?: AgentDeps["customApps"]; mcp?: AgentDeps["mcp"] } = {}) {
   const n8n = new FakeN8n();
   const directory = new FakeDirectory();
@@ -196,7 +199,6 @@ export function harness(opts: { plan?: BrainPlan | null; credits?: Record<string
     }),
     fallback: new DeterministicBrain(),
   });
-  let idSeq = 0;
   const service = new AgentService({
     planner,
     catalogue: () => opts.catalogue ?? buildProductionCatalogue(),

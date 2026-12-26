@@ -77,9 +77,12 @@ test("agent journey: a failed test run refunds the build to the same purses", as
 
   const preview = await h.service.preview({ userId: user, prompt: "save leads and email me" });
   h.n8n.failNode = "save_lead";
+  assert.equal(preview.costEstimate, 50, "a build costs a flat 50, its test run included");
   const result = await h.service.confirm({ userId: user, draftId: preview.draftId!, confirm: true, answers: fakes.ANSWERS });
   assert.equal(result.status, "failed_test");
 
   const after = (await local.readLocalDatabase()).users.find((u) => u.id === user)!;
-  assert.deepEqual([after.planCredits, after.extraCredits], [plan0, extra0]);
+  assert.deepEqual([after.planCredits, after.extraCredits], [plan0, extra0], "the 50 came back to the same purses");
+  const moves = (await local.readLocalDatabase()).creditTransactions.filter((t) => t.userId === user && /^agent-build:/.test(t.referenceId ?? ""));
+  assert.deepEqual(moves.map((t) => [t.type, t.amount]).sort(), [["deduct", 50], ["refund", 50]]);
 });

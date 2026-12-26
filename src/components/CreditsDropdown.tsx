@@ -75,12 +75,14 @@ export function CreditsDropdown() {
             {availableCreditsStr}
           </span>
         </button>
-        {/* Tooltip */}
-        <div className="pointer-events-none absolute right-0 top-[calc(100%+8px)] opacity-0 group-hover/credits:opacity-100 transition-opacity duration-200 z-40">
-          <div className="max-w-[260px] whitespace-normal rounded-lg border border-white/[0.08] bg-[#111113]/95 backdrop-blur-xl px-3 py-1.5 text-[11px] font-medium text-white/60 shadow-[0_8px_20px_rgba(0,0,0,0.5)]">
-            {warning ?? "Credits are used only for runs and replies that succeed"}
+        {/* Tooltip (hidden while the panel is open) */}
+        {!isOpen && (
+          <div className="pointer-events-none absolute right-0 top-[calc(100%+8px)] opacity-0 group-hover/credits:opacity-100 transition-opacity duration-200 z-40">
+            <div className="w-[240px] rounded-lg border border-white/[0.08] bg-[#111113]/95 backdrop-blur-xl px-3 py-1.5 text-[11px] font-medium leading-relaxed text-white/60 shadow-[0_8px_20px_rgba(0,0,0,0.5)]">
+              {warning ?? "Credits are used only for runs and replies that succeed"}
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* DROPDOWN PANEL */}
