@@ -122,6 +122,8 @@ async function getLocalUserFromCookie(): Promise<AuthenticatedUser | null> {
       name: user.name,
       mode: "local",
       onboarded: !!user.onboarded,
+      // Local mode has no email verification; signup and login already report it as verified.
+      emailVerified: true,
     };
   } catch {
     log.error("Failed to verify local session cookie.");
