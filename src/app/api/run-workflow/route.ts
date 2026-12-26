@@ -8,9 +8,11 @@ import {
   completeWorkflowRun,
   createStepLog,
 } from "@/lib/workflow-run-store";
+import { MAX_RUN_STEPS, RUN_DEADLINE_MS } from "@/lib/credits/stale-runs";
 import {
   checkCredits,
   deductWorkflowCredits,
+  sweepStaleRuns,
 
   type CreditDeductionResult,
 } from "@/lib/workflow-credits";
@@ -25,12 +27,19 @@ and easy to debug while the product foundation is still being built.
 
 const log = createLogger("api/run-workflow");
 
+// The run must finish well inside this; RUN_DEADLINE_MS stops it earlier and
+// refunds. Anything that still dies here is refunded by sweepStaleRuns.
+export const maxDuration = 60;
+
 const stepSchema = z.object({
   type: z.string().min(1, "Step type is required."),
   config: z.record(z.string(), z.unknown()).default({}),
 });
 
-const stepsSchema = z.array(stepSchema).min(1, "Workflow must include at least one step.");
+const stepsSchema = z
+  .array(stepSchema)
+  .min(1, "Workflow must include at least one step.")
+  .max(MAX_RUN_STEPS, `A workflow can have at most ${MAX_RUN_STEPS} steps.`);
 
 const requestSchema = z
   .object({
@@ -161,6 +170,10 @@ export async function POST(request: Request) {
       return Response.json({ success: false, steps: [], error: "Not allowed." }, { status: 403 });
     }
     const userId = sessionUser.id;
+    const deadline = Date.now() + RUN_DEADLINE_MS;
+
+    // Give back charges for this user's earlier runs that died mid-way.
+    await sweepStaleRuns(userId);
 
     log.debug("Workflow execution started.", {
       userId,
@@ -257,6 +270,14 @@ export async function POST(request: Request) {
       const stepName = getStepName(step, index);
 
       try {
+        // Stopped or out of time: fail the run here, which refunds it in full.
+        if (request.signal.aborted) {
+          throw new Error("The run was stopped before it finished. Nothing was charged.");
+        }
+        if (Date.now() > deadline) {
+          throw new Error("The run took too long and was stopped. Nothing was charged.");
+        }
+
         log.info("Running workflow step.", { step: stepName, type: step.type });
 
         const output = await runStep(step);

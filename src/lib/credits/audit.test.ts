@@ -430,12 +430,19 @@ test("display: the pill never shows a fake 0 while loading; usage bar divides by
   }
 });
 
-test("display: warning text appears for low and empty only, never while unknown", async () => {
-  const { creditWarningText } = await import("../plans.ts");
-  assert.equal(creditWarningText("ok", true), null);
-  assert.equal(creditWarningText("low", false), null);
-  assert.match(creditWarningText("low", true)!, /80%/);
-  assert.match(creditWarningText("empty", true)!, /out of credits/);
+test("display: warning text appears for low and empty only, never while unknown, and names the real reason", async () => {
+  const { creditWarningText, creditState } = await import("../plans.ts");
+  const c = (totalCredits: number, monthlyUsage: number, monthlyGrant: number) => ({
+    totalCredits, monthlyUsage, monthlyGrant,
+    creditState: creditState({ balance: totalCredits, monthlyUsage, monthlyGrant }),
+  });
+  assert.equal(creditWarningText(c(150, 50, 200), true), null);
+  assert.equal(creditWarningText(c(10, 0, 200), false), null);
+  assert.match(creditWarningText(c(40, 160, 200), true)!, /used 80%/, "most of the month used");
+  const lowBalance = creditWarningText(c(10, 0, 200), true)!;
+  assert.match(lowBalance, /10 left/, "low balance, nothing used");
+  assert.doesNotMatch(lowBalance, /used/, "never claims usage that did not happen");
+  assert.match(creditWarningText(c(0, 0, 200), true)!, /out of credits/);
 });
 
 test("free limits: confirm and resume refuse the 3rd active automation on Free, before any charge", () => {
@@ -493,4 +500,49 @@ test("references: a reference already charged to another user never counts as pa
   const refund = await svc.refund({ userId: b, referenceId: ref, description: "B tries to refund A's charge" });
   assert.equal(refund.ok, false);
   assert.equal(await svc.balance(a), W - 7, "A's charge is untouched");
+});
+
+test("interrupted runs: a run still 'running' past the hard limit is refunded in full and closed, once", async () => {
+  const { refundStaleRuns, STALE_RUN_AFTER_MS } = await import("./stale-runs.ts");
+  const now = Date.parse("2026-12-26T10:00:00Z");
+  const ago = (ms: number) => new Date(now - ms).toISOString();
+  const runs = [
+    { id: "dead", status: "running", startedAt: ago(STALE_RUN_AFTER_MS + 1) },
+    { id: "live", status: "running", startedAt: ago(30_000) },
+    { id: "done", status: "success", startedAt: ago(STALE_RUN_AFTER_MS * 10) },
+    { id: "failed", status: "failed", startedAt: ago(STALE_RUN_AFTER_MS * 10) },
+  ];
+  const refunded = new Set<string>();
+  const refundCalls: string[] = [];
+  const deps = {
+    now: () => now,
+    listRuns: async () => runs,
+    refund: async ({ referenceId }: { referenceId: string }) => {
+      refundCalls.push(referenceId);
+      if (refunded.has(referenceId)) return { ok: true, refunded: 0 };
+      refunded.add(referenceId);
+      return { ok: true, refunded: 30 };
+    },
+    markFailed: async (id: string) => {
+      const r = runs.find((x) => x.id === id)!;
+      r.status = "failed";
+    },
+  };
+  const first = await refundStaleRuns("u1", deps);
+  assert.deepEqual(first, { refunded: 30, runs: ["dead"] }, "only the dead run");
+  assert.equal(runs.find((r) => r.id === "dead")!.status, "failed");
+  assert.equal(runs.find((r) => r.id === "live")!.status, "running", "a run inside the limit is left alone");
+  const second = await refundStaleRuns("u1", deps);
+  assert.deepEqual(second, { refunded: 0, runs: [] }, "nothing twice");
+  assert.deepEqual(refundCalls, ["dead"]);
+});
+
+test("interrupted runs: the run route caps steps and time, and sweeps before charging and on balance reads", () => {
+  const route = src("app/api/run-workflow/route.ts");
+  assert.match(route, /\.max\(MAX_RUN_STEPS/);
+  assert.match(route, /request\.signal\.aborted/);
+  assert.match(route, /Date\.now\(\) > deadline/);
+  assert.match(route, /export const maxDuration = 60/);
+  assert.ok(route.indexOf("await sweepStaleRuns(userId)") < route.indexOf("deductWorkflowCredits({"), "sweep before charging");
+  assert.match(src("app/api/credits/route.ts"), /await sweepStaleRuns\(user\.id\)/);
 });

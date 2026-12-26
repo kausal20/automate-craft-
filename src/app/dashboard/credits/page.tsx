@@ -68,7 +68,7 @@ export default function CreditsPage() {
   }, []);
 
   const known = credits.known;
-  const warning = creditWarningText(credits.creditState, known);
+  const warning = creditWarningText(credits, known);
 
   return (
     <div className="relative h-full w-full overflow-y-auto bg-[#050505] text-white">

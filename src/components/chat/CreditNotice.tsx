@@ -14,7 +14,7 @@ import { creditWarningText } from "@/lib/plans";
 export function CreditNotice() {
   const { credits, refreshCredits } = useCredits();
   const [buyOpen, setBuyOpen] = useState(false);
-  const warning = creditWarningText(credits.creditState, credits.known);
+  const warning = creditWarningText(credits, credits.known);
 
   // Chat replies change the balance. Re-read it every 20 seconds while the chat
   // is open (the realtime update covers instant changes when it is enabled), so

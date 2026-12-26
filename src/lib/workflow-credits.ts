@@ -1,6 +1,8 @@
 import { getUserCredits } from "@/lib/credit-store";
 import { getCreditService } from "@/lib/credits";
 import { createLogger } from "@/lib/logger";
+import { refundStaleRuns } from "@/lib/credits/stale-runs";
+import { completeWorkflowRun, listWorkflowRunsForUser } from "@/lib/workflow-run-store";
 
 const log = createLogger("workflow-credits");
 
@@ -99,4 +101,16 @@ export async function deductWorkflowCredits(input: {
     };
   }
   return { success: true, cost: r.charged, remainingCredits, transactionId: referenceId };
+}
+
+/**
+ * Refund and close this user's runs that were charged but died mid-way
+ * (server crash, deploy, platform timeout). Safe to call on every request.
+ */
+export async function sweepStaleRuns(userId: string) {
+  return refundStaleRuns(userId, {
+    listRuns: listWorkflowRunsForUser,
+    refund: (input) => getCreditService().refund({ ...input, userId }),
+    markFailed: (runId) => completeWorkflowRun(runId, "failed"),
+  });
 }

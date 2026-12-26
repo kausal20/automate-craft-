@@ -75,11 +75,24 @@ export function usagePercent(monthlyUsage: number, monthlyGrant: number): number
   return Math.min(100, Math.round((monthlyUsage / monthlyGrant) * 1000) / 10);
 }
 
-/** Plain warning text for the low / empty states (null when all is well or still unknown). */
-export function creditWarningText(state: CreditState, known: boolean): string | null {
+/**
+ * Plain warning text for the low / empty states (null when all is well or
+ * still unknown). Names the real reason: either most of the month is used,
+ * or the balance itself is low (for example an account that started with
+ * few credits and has used none).
+ */
+export function creditWarningText(
+  credits: { creditState: CreditState; totalCredits: number; monthlyUsage: number; monthlyGrant: number },
+  known: boolean,
+): string | null {
+  const { creditState: state, totalCredits, monthlyUsage, monthlyGrant } = credits;
   if (!known || state === "ok") return null;
   if (state === "empty") return "You're out of credits. New runs and replies wait until you top up or upgrade.";
-  return `You've used ${Math.round(LOW_CREDIT_WARN_USED_SHARE * 100)}% or more of this month's credits. Top up or upgrade to keep things running.`;
+  if (monthlyGrant > 0 && monthlyUsage >= monthlyGrant * LOW_CREDIT_WARN_USED_SHARE) {
+    return `You've used ${Math.round(usagePercent(monthlyUsage, monthlyGrant))}% of this month's credits. Top up or upgrade to keep things running.`;
+  }
+  const left = Math.max(0, Math.floor(totalCredits));
+  return `You're low on credits: ${left.toLocaleString("en-IN")} left. Top up or upgrade to keep things running.`;
 }
 
 /** Display name of the active plan (Free when none). */

@@ -33,7 +33,7 @@ export function CreditsDropdown() {
   // Until the real balance is loaded, show a placeholder — never a fake 0.
   const known = credits.known;
   const availableCreditsStr = known ? fmt(Math.max(credits.totalCredits, 0)) : "—";
-  const warning = creditWarningText(credits.creditState, known);
+  const warning = creditWarningText(credits, known);
   const previousAvailableCreditsStr = useRef(availableCreditsStr);
 
   useEffect(() => {
