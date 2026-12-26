@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { grantSubscriptionCredits } from "@/lib/credit-store";
+import { applyPlanGrant } from "@/lib/credit-store";
 import { isAdminGrantAllowed, paymentsNotOpenResponse } from "@/lib/credits/payment-gate";
 import { planGrant } from "@/lib/plans";
 
@@ -30,17 +30,22 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid plan" }, { status: 400 });
     }
 
-    // Idempotent per user + plan + calendar month.
-    const success = await grantSubscriptionCredits(user.id, planId);
-    if (!success) {
+    // Never stacks within a month: full grant once, upgrades add the difference,
+    // same plan / downgrade add nothing now. Replays change nothing.
+    const outcome = await applyPlanGrant(user.id, planId);
+    if (!outcome.ok) {
       return NextResponse.json({ error: "Subscription failed" }, { status: 400 });
     }
+    const d = outcome.decision;
 
     return NextResponse.json({
       success: true,
       planId,
       planName: config.name,
-      creditsGranted: config.credits,
+      creditsGranted: d.action === "none" ? 0 : d.amount,
+      ...(d.action === "none" && d.reason === "downgrade_next_cycle"
+        ? { message: "Your plan changes at the start of your next billing cycle. No credits were added now." }
+        : {}),
     });
   } catch (error) {
     console.error("Failed to subscribe to plan:", error);

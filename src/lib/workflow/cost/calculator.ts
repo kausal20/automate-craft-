@@ -8,7 +8,8 @@
  *    workflow's complexity.
  *
  * 2. EXECUTION COST — credits charged each time the workflow runs.
- *    Sum of per-step + per-integration surcharges.
+ *    One flat STEP_COST per step (no per-app surcharges). A run is charged
+ *    only when it succeeds; a failed run is refunded in full.
  *
  * Both costs are pure functions of their inputs. No I/O, no state.
  * They can be invoked from API routes for credit checks, from the
@@ -17,6 +18,7 @@
  */
 
 import type { SupportedIntegration, WorkflowIR } from "../schema";
+import { STEP_COST } from "@/lib/credits/costs";
 
 /* ─── Generation cost ────────────────────────────────────────────── */
 
@@ -33,17 +35,10 @@ export function calculateGenerationCost(tier: GenerationTier): number {
 
 /* ─── Execution cost ─────────────────────────────────────────────── */
 
-const BASE_STEP_COST = 1;
+/** Every step costs the same: STEP_COST (1 credit). No per-app surcharges. */
+const BASE_STEP_COST = STEP_COST;
 
-const INTEGRATION_SURCHARGES: Partial<Record<SupportedIntegration, number>> = {
-  whatsapp: 2,
-  email: 1,
-  hubspot: 1,
-  salesforce: 1,
-  webhook: 1,
-  razorpay: 1,
-  stripe: 1,
-};
+const INTEGRATION_SURCHARGES: Partial<Record<SupportedIntegration, number>> = {};
 
 export type ExecutionCostBreakdown = {
   total: number;

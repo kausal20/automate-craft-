@@ -3,7 +3,7 @@ import { readLocalDatabase, updateLocalDatabase, type UsageLogRecord } from "@/l
 import { createSupabaseAdminClient } from "@/lib/supabase";
 import { createLogger } from "@/lib/logger";
 import { ensureLocalCreditUser, getCreditService } from "@/lib/credits";
-import { planGrant } from "@/lib/plans";
+import { PLANS, planGrant, type PlanGrant, type PlanKey } from "@/lib/plans";
 
 const log = createLogger("credit-store");
 
@@ -145,31 +145,55 @@ export async function getUserCredits(userId: string): Promise<UserCredits> {
 
 // ─── Grant Subscription Credits ───────────────────────────────────
 
-/** Calendar month (UTC) the grant belongs to, e.g. "2026-11". */
+/** Calendar month (UTC) the grant belongs to, e.g. "2026-11". Every plan grants per month. */
 export function grantMonth(now: Date = new Date()): string {
   return now.toISOString().slice(0, 7);
 }
 
-export function subscriptionGrantReference(userId: string, planId: string, now: Date = new Date()): string {
-  return `subscription:${userId}:${planId}:${grantMonth(now)}`;
+/** The first plan grant of a user's month. One per user + month, whatever the plan. */
+export function subscriptionGrantReference(userId: string, _planId: string, now: Date = new Date()): string {
+  void _planId;
+  return `subscription:${userId}:${grantMonth(now)}`;
 }
 
+/** A mid-month upgrade top-up to `planKey`. At most one per user + month + target plan. */
+export function upgradeGrantReference(userId: string, planKey: PlanKey, now: Date = new Date()): string {
+  return `subscription:${userId}:${grantMonth(now)}:upgrade:${planKey}`;
+}
+
+export type PlanGrantDecision =
+  | { action: "grant_full"; amount: number }
+  | { action: "grant_difference"; amount: number }
+  | { action: "none"; reason: "same_plan" | "downgrade_next_cycle" };
+
 /**
- * Subscribe + grant the plan's credits. Idempotent per user + plan + calendar
- * month: a second call in the same month changes nothing and returns true.
- * Credit amounts come from src/lib/plans.ts. Renewal / rollover is later work.
+ * What a plan request is worth this month. `alreadyGranted` is the plan credits
+ * already granted to the user in this month (null = none yet).
+ *   - first grant of the month (new plan, or renewal) -> the plan's full amount
+ *   - upgrade mid-month -> only the difference
+ *   - same plan again, or a downgrade -> nothing now (a downgrade applies from
+ *     the next paid cycle, when that cycle's grant is the cheaper plan's)
  */
-export async function grantSubscriptionCredits(userId: string, planId: string, now: Date = new Date()): Promise<boolean> {
-  const plan = planGrant(planId);
-  if (!plan) return false;
+export function planGrantDecision(alreadyGranted: number | null, requestedMonthly: number): PlanGrantDecision {
+  if (alreadyGranted === null) return { action: "grant_full", amount: requestedMonthly };
+  if (requestedMonthly > alreadyGranted) return { action: "grant_difference", amount: requestedMonthly - alreadyGranted };
+  return { action: "none", reason: requestedMonthly === alreadyGranted ? "same_plan" : "downgrade_next_cycle" };
+}
+
+/** Plan credits already granted this month (base grant + any upgrades), or null. */
+async function grantedThisMonth(userId: string, now: Date): Promise<number | null> {
   const credits = getCreditService();
-  const referenceId = subscriptionGrantReference(userId, planId, now);
-
-  if (await credits.isGranted(referenceId, "subscription")) {
-    log.info("Subscription grant already applied this month; skipping.", { planId });
-    return true;
+  const base = await credits.findGrant(subscriptionGrantReference(userId, "", now), "subscription");
+  if (!base) return null;
+  let total = Number(base.amount) || 0;
+  for (const key of Object.keys(PLANS) as PlanKey[]) {
+    const up = await credits.findGrant(upgradeGrantReference(userId, key, now), "subscription");
+    if (up) total += Number(up.amount) || 0;
   }
+  return total;
+}
 
+async function activateSubscription(userId: string, plan: PlanGrant, now: Date): Promise<boolean> {
   if (isSupabaseMode()) {
     const supabase = createSupabaseAdminClient();
     await supabase.from("subscriptions").update({ status: "canceled" }).eq("user_id", userId).eq("status", "active");
@@ -177,7 +201,7 @@ export async function grantSubscriptionCredits(userId: string, planId: string, n
     expiresAt.setMonth(expiresAt.getMonth() + 1);
     const { error: subError } = await supabase.from("subscriptions").insert({
       user_id: userId,
-      plan_id: planId,
+      plan_id: plan.planId,
       plan_name: plan.name,
       credits_granted: plan.credits,
       status: "active",
@@ -187,31 +211,61 @@ export async function grantSubscriptionCredits(userId: string, planId: string, n
       log.error("Failed to create subscription", subError);
       return false;
     }
-  } else {
-    await ensureLocalCreditUser(userId);
-    await updateLocalDatabase((database) => {
-      database.subscriptions
-        .filter((s) => s.userId === userId && s.status === "active")
-        .forEach((s) => { s.status = "canceled"; });
-      database.subscriptions.push({
-        id: crypto.randomUUID(),
-        userId,
-        planId,
-        startDate: now.toISOString(),
-        status: "active",
-      });
+    return true;
+  }
+  await ensureLocalCreditUser(userId);
+  await updateLocalDatabase((database) => {
+    database.subscriptions
+      .filter((s) => s.userId === userId && s.status === "active")
+      .forEach((s) => { s.status = "canceled"; });
+    database.subscriptions.push({
+      id: crypto.randomUUID(),
+      userId,
+      planId: plan.planId,
+      startDate: now.toISOString(),
+      status: "active",
     });
+  });
+  return true;
+}
+
+export type SubscriptionGrantOutcome =
+  | { ok: true; decision: PlanGrantDecision }
+  | { ok: false };
+
+/**
+ * Apply a (paid) plan for this month. Never stacks: one full grant per user +
+ * month; an upgrade adds only the difference; the same plan or a downgrade adds
+ * nothing (a downgrade takes effect with the next cycle's grant). Every grant
+ * has a unique reference, so a replay of the same request changes nothing.
+ * Credit amounts come from src/lib/plans.ts.
+ */
+export async function applyPlanGrant(userId: string, planId: string, now: Date = new Date()): Promise<SubscriptionGrantOutcome> {
+  const plan = planGrant(planId);
+  if (!plan) return { ok: false };
+  const decision = planGrantDecision(await grantedThisMonth(userId, now), plan.credits);
+  if (decision.action === "none") {
+    log.info("Plan request adds no credits this month.", { planId, reason: decision.reason });
+    return { ok: true, decision };
   }
 
-  const granted = await credits.grant({
+  if (!(await activateSubscription(userId, plan, now))) return { ok: false };
+
+  const full = decision.action === "grant_full";
+  const granted = await getCreditService().grant({
     userId,
-    amount: plan.credits,
+    amount: decision.amount,
     kind: "subscription",
-    referenceId,
-    description: `Subscribed to ${plan.name} — +${plan.credits} credits`,
-    metadata: { plan_id: planId, plan_name: plan.name, month: grantMonth(now) },
+    referenceId: full ? subscriptionGrantReference(userId, planId, now) : upgradeGrantReference(userId, plan.key, now),
+    description: full ? `${plan.name} plan — +${decision.amount} credits` : `Upgrade to ${plan.name} — +${decision.amount} credits (difference)`,
+    metadata: { plan_id: planId, plan_name: plan.name, month: grantMonth(now), kind: full ? "plan" : "upgrade" },
   });
-  return granted.ok;
+  return granted.ok ? { ok: true, decision } : { ok: false };
+}
+
+/** Back-compat wrapper: true when the request was applied (granted or legitimately nothing to add). */
+export async function grantSubscriptionCredits(userId: string, planId: string, now: Date = new Date()): Promise<boolean> {
+  return (await applyPlanGrant(userId, planId, now)).ok;
 }
 
 // ─── List Usage Logs ──────────────────────────────────────────────

@@ -4,22 +4,20 @@
  * Manual run trigger. Refactored for Phase 3:
  *   - Routes through the runtime orchestrator when an active n8n
  *     deployment exists.
- *   - Falls back to the legacy local executor when no deployment
- *     exists (e.g. development without n8n configured).
+ *   - Without a deployment the run is refused (409): the old local
+ *     executor only simulated sends, so it is no longer used.
  *
  * Credit accounting:
  *   - Deployed path: orchestrator handles reservation + refund via
  *     `manageCredits: true`.
- *   - Legacy path: reserve up front, refund in full if the run fails or throws
- *     (chargeForRun). Insufficient credits leave a plain note for the owner.
+ *   - Success keeps the reservation; a failed run is refunded in full.
  */
 
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
-import { runAutomationForUser } from "@/lib/execution-engine";
 import { getAutomationByIdForUser } from "@/lib/automation-store";
-import { GUEST_CREDITS_MESSAGE, getCreditService } from "@/lib/credits";
-import { chargeForRun } from "@/lib/credits/run-guard";
+import { getCreditService } from "@/lib/credits";
+import { NOT_DEPLOYED_MESSAGE } from "@/lib/credits/run-guard";
 import { handleRouteError, jsonError } from "@/lib/api";
 import { createLogger } from "@/lib/logger";
 import {
@@ -27,14 +25,10 @@ import {
   RateLimitError,
 } from "@/lib/security";
 import {
-  estimateRunCost,
   getActiveDeployment,
   startRun,
 } from "@/lib/execution";
-import {
-  AutomationNotFoundError,
-  isWorkflowError,
-} from "@/lib/workflow";
+import { isWorkflowError } from "@/lib/workflow";
 
 const log = createLogger("api/run-automation");
 
@@ -102,56 +96,16 @@ export async function POST(request: Request) {
       });
     }
 
-    /* ── Legacy fallback (no deployment) ────────────────────── */
-    log.info("No deployment found — using legacy local executor.");
-    try {
-      const cost = await estimateLegacyCost(body.automationId);
-      const charged = await chargeForRun({
-        userId: user.id,
-        amount: cost,
-        referenceId: `legacy-run:${crypto.randomUUID()}`,
-        description: "Executed Automation",
-        automationName: automation.workflow.name,
-        run: () =>
-          runAutomationForUser({
-            userId: user.id,
-            automationId: body.automationId,
-            payload: body.payload,
-            triggerSource: "manual",
-          }),
-        succeeded: (run) => run.status === "success",
-      });
-      if (!charged.ok) {
-        if (charged.reason === "signin_required") return jsonError(GUEST_CREDITS_MESSAGE, 401);
-        return jsonError(charged.reason === "insufficient" ? "Not enough credits." : "Could not reserve credits.", 402);
-      }
-      return Response.json({ run: charged.result, mode: "legacy" });
-    } catch (error) {
-      if (error instanceof AutomationNotFoundError) {
-        return jsonError(error.message, 404);
-      }
-      throw error;
-    }
+    /* ── No deployment: refuse, never simulate ─────────────── */
+    // The old local executor only PRETENDED to send (simulateStep) and charged
+    // for it. Without a real deployment nothing runs and nothing is charged.
+    log.info("No deployment found — run refused (nothing simulated, nothing charged).");
+    return jsonError(NOT_DEPLOYED_MESSAGE, 409);
   } catch (error) {
     log.error("Request failed.", error);
     if (isWorkflowError(error)) {
       return Response.json(error.toApiPayload(), { status: error.httpStatus });
     }
     return handleRouteError(error, "Could not run automation.");
-  }
-}
-
-/**
- * Legacy cost estimator — used when no workflow_version exists for an
- * automation. Mirrors the pre-Phase-1 heuristic.
- */
-async function estimateLegacyCost(automationId: string): Promise<number> {
-  try {
-    const estimate = await estimateRunCost({ automationId });
-    return estimate.cost.total;
-  } catch {
-    // Pre-Phase-1 automation with no version row — fall back to a
-    // hard-coded base.
-    return 1;
   }
 }

@@ -12,7 +12,7 @@
 
 import type { N8nWorkflow } from "@/lib/adapters/n8n/client/types";
 import type { CredentialAttachmentMap } from "@/lib/adapters/n8n/credentials/mapper";
-import { calculateExecutionCost, calculateGenerationCost, type WorkflowIR } from "@/lib/workflow";
+import { AGENT_BUILD_COST } from "@/lib/credits/costs";
 import { withCustomApps, type AppCatalogue, type CatalogueApp } from "../brain/catalogue";
 import { appLabel } from "../brain/catalogue";
 import type { BrainPlan } from "../brain/plan-schema";
@@ -92,12 +92,14 @@ const START_LINE: Record<"en" | "hi" | "hinglish", (app: string | null) => strin
   hi: (app) => (app ? `जब ${app} से कुछ नया आए, तब शुरू` : "आप चलाएँ या तय समय पर शुरू"),
 };
 
-/** Credits for building + the single test run. Shown before confirm; reserved on confirm. */
-export function estimateBuildCost(plan: BrainPlan): number {
-  const runCost = calculateExecutionCost({
-    steps: plan.steps.map((s) => ({ id: s.id, integration: s.integration ?? undefined })),
-  } as unknown as WorkflowIR).total;
-  return calculateGenerationCost("standard") + runCost;
+/**
+ * Credits for building an automation, the single test run included: a flat
+ * AGENT_BUILD_COST whatever the plan's size. Shown before confirm, reserved on
+ * confirm, kept only when the test run passes, refunded in full otherwise.
+ */
+export function estimateBuildCost(_plan: BrainPlan): number {
+  void _plan;
+  return AGENT_BUILD_COST;
 }
 
 function previewLines(plan: BrainPlan, language: string): { text: string; steps: string[] } {

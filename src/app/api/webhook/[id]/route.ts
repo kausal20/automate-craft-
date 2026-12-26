@@ -17,7 +17,7 @@
 import { findAutomationByWebhookId } from "@/lib/automation-store";
 import { handleRouteError, jsonError } from "@/lib/api";
 import { getCreditService } from "@/lib/credits";
-import { chargeForRun } from "@/lib/credits/run-guard";
+import { NOT_DEPLOYED_MESSAGE } from "@/lib/credits/run-guard";
 import { createLogger } from "@/lib/logger";
 import { enforceRateLimit, RateLimitError } from "@/lib/security";
 import {
@@ -27,8 +27,6 @@ import {
 import { startRun } from "@/lib/execution";
 import { getActiveDeployment } from "@/lib/execution";
 import { getActiveVersion } from "@/lib/workflow-store";
-import { runAutomation } from "@/lib/execution-engine";
-import { calculateExecutionCost } from "@/lib/workflow";
 
 const log = createLogger("api/webhook");
 
@@ -96,10 +94,7 @@ export async function POST(
       }
     }
 
-    /* ── Cost + credit check ─────────────────────────────────── */
-    const cost = version
-      ? calculateExecutionCost(version.workflow).total
-      : legacyCost(automation);
+
     /* ── Deployment-driven path (Phase 2) or legacy fallback ─ */
     const deployment = await getActiveDeployment({
       automationId: automation.id,
@@ -108,7 +103,7 @@ export async function POST(
 
     if (deployment && version) {
       // Phase 2: hand off to the runtime orchestrator. It reserves credits under
-      // the run id and settles on the final state (completed steps kept, rest refunded).
+      // the run id and settles on the final state (success keeps it, a failed run is refunded in full).
       let outcome;
       try {
         outcome = await startRun({
@@ -129,20 +124,9 @@ export async function POST(
       return Response.json({ ok: true, runId: outcome.runId, mode: "deployed" });
     }
 
-    /* Legacy local executor (no n8n deployment yet): full refund if it fails. */
-    const charged = await chargeForRun({
-      userId: automation.userId,
-      amount: cost,
-      referenceId: `webhook-run:${crypto.randomUUID()}`,
-      description: "Webhook Executed Automation",
-      automationName: automation.workflow.name,
-      run: () => runAutomation({ automation, payload: parsedBody, triggerSource: "webhook" }),
-      succeeded: (run) => run.status === "success",
-    });
-    if (!charged.ok) {
-      return jsonError("Not enough credits to run automation.", 402);
-    }
-    return Response.json({ ok: true, run: charged.result, mode: "legacy" });
+    /* No deployment: refuse, never simulate (the old local executor only
+       pretended to send, and charged for it). Nothing is charged. */
+    return jsonError(NOT_DEPLOYED_MESSAGE, 409);
   } catch (error) {
     log.error("Webhook handling failed.", error);
     return handleRouteError(error, "Could not handle webhook.");
@@ -159,14 +143,4 @@ function safeParseJson(body: string, contentType: string | undefined): Record<st
   } catch {
     return {};
   }
-}
-
-function legacyCost(automation: { workflow: { integrations: readonly string[]; steps: readonly { name: string }[] } }): number {
-  let cost = 1;
-  if (automation.workflow.integrations.includes("whatsapp")) cost += 2;
-  if (automation.workflow.integrations.includes("email")) cost += 1;
-  if (automation.workflow.steps.some((s) => s.name.toLowerCase().includes("crm"))) {
-    cost += 1;
-  }
-  return cost;
 }

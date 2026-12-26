@@ -23,8 +23,15 @@ export function getCreditService(): CreditService {
   return instance;
 }
 
-/** Reference for one user action that has no natural id (an API call). */
-export function actionReference(kind: string, idempotencyKey?: string | null): string {
-  const key = idempotencyKey && /^[A-Za-z0-9_.:-]{8,120}$/.test(idempotencyKey) ? idempotencyKey : crypto.randomUUID();
-  return `${kind}:${key}`;
+const IDEMPOTENCY_KEY = /^[A-Za-z0-9_.:-]{8,120}$/;
+
+/**
+ * Reference for one user action that has no natural id (an API call), built
+ * from the client's Idempotency-Key and scoped to the user. No valid key ->
+ * null: callers must refuse the request rather than invent a random reference
+ * (a random one would let a replayed request move credits twice).
+ */
+export function actionReference(kind: string, userId: string, idempotencyKey?: string | null): string | null {
+  if (!idempotencyKey || !IDEMPOTENCY_KEY.test(idempotencyKey)) return null;
+  return `${kind}:${userId}:${idempotencyKey}`;
 }

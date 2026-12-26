@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Loader2, X } from "lucide-react";
 import { useCredits } from "@/components/providers/CreditsProvider";
@@ -51,6 +51,9 @@ export function BuyCreditsModal({
   const [selectedPackageId, setSelectedPackageId] = useState<string>("pkg_600");
   const [customCredits, setCustomCredits] = useState<string>("600");
   const [submitting, setSubmitting] = useState(false);
+  // One key per purchase attempt: a retried or double-clicked request is applied once.
+  const purchaseKey = useRef<string | null>(null);
+  const keyFor = useRef<string>("");
   const [error, setError] = useState<string | null>(null);
 
   const selectedPackage = CREDIT_PACKAGES.find(
@@ -89,6 +92,7 @@ export function BuyCreditsModal({
     }
 
     setError(null);
+    purchaseKey.current = null;
     onClose();
   };
 
@@ -103,10 +107,17 @@ export function BuyCreditsModal({
     setSubmitting(true);
 
     try {
+      const purchaseKind = `${selectedPackageId}:${selectedPackageId === "custom" ? customCreditsNumber : ""}`;
+      if (keyFor.current !== purchaseKind) {
+        purchaseKey.current = null;
+        keyFor.current = purchaseKind;
+      }
+      purchaseKey.current ??= crypto.randomUUID();
       const response = await fetch("/api/buy-credits", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "Idempotency-Key": purchaseKey.current,
         },
         body: JSON.stringify({
           packageId: selectedPackageId,
@@ -124,6 +135,7 @@ export function BuyCreditsModal({
         throw new Error(json.error || "Could not complete credit purchase.");
       }
 
+      purchaseKey.current = null; // the next purchase is a new one
       onPurchased?.(json.creditsAdded ?? selectedCredits);
       await refreshCredits();
       handleClose(true);

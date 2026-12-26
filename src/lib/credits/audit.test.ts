@@ -38,15 +38,70 @@ const src = (rel: string) => readFileSync(fileURLToPath(new URL(`../../${rel}`, 
 
 /* ── 1. Failed generation must cost 0 ─────────────────────────────── */
 
-test(
-  "chat: a failed AI generation is refunded (charge only on success)",
-  { todo: "BUG: /api/chat reserves 5/10 credits before streaming and never refunds on provider error, missing key, or thrown error" },
-  () => {
-    const chat = src("app/api/chat/route.ts");
-    assert.match(chat, /reserve\(/, "chat reserves credits");
-    assert.match(chat, /\.refund\(|\.settle\(/, "chat must refund or settle the chat reservation when generation fails");
-  },
-);
+/** Reserve a chat fee the way /api/chat does, then return a ChatCharge for it. */
+async function chatReply(u: string, ref: string) {
+  const svc = m.credits.getCreditService();
+  const r = await svc.reserve({ userId: u, amount: 5, referenceId: ref, description: "Chat Generation" });
+  assert.equal(r.ok, true);
+  return new m.guard.ChatCharge({ userId: u, referenceId: ref, cost: 5 });
+}
+
+test("chat regression (5 Dec 10->0): two failed replies leave the balance unchanged", async () => {
+  const svc = m.credits.getCreditService();
+  const u = newUser();
+  assert.equal(await svc.balance(u), 10);
+  const a = await chatReply(u, `chat:a:${u}`);
+  await a.fail("provider error");
+  await a.finalize();
+  const b = await chatReply(u, `chat:b:${u}`);
+  await b.finished({ finishReason: "error", text: "" });
+  await b.finalize();
+  assert.equal(await svc.balance(u), 10, "both 5-credit fees refunded");
+});
+
+test("chat: every failure path refunds once — missing key, error, disconnect, empty reply, no finish", async () => {
+  const svc = m.credits.getCreditService();
+  const u = newUser();
+  const paths: Array<(c: InstanceType<typeof m.guard.ChatCharge>) => Promise<void>> = [
+    (c) => c.fail("AI key missing"),
+    (c) => c.fail("client disconnected"),
+    (c) => c.finished({ finishReason: "stop", text: "   " }),
+    (c) => c.finalize(),
+    async (c) => { await c.fail("stream error"); await c.fail("request error"); await c.finalize(); },
+  ];
+  for (const [i, run] of paths.entries()) await run(await chatReply(u, `chat:p${i}:${u}`));
+  assert.equal(await svc.balance(u), 10);
+  const refunds = (await svc.findReservation(`chat:p4:${u}`)) ? 1 : 0;
+  assert.equal(refunds, 1);
+});
+
+test("chat: a finished reply with text keeps exactly 5; later failure signals do not refund it", async () => {
+  const svc = m.credits.getCreditService();
+  const u = newUser();
+  const c = await chatReply(u, `chat:ok:${u}`);
+  await c.finished({ finishReason: "stop", text: "Here is your answer." });
+  await c.fail("late stream close");
+  await c.finalize();
+  assert.equal(c.succeeded, true);
+  assert.equal(await svc.balance(u), 5);
+});
+
+test("chat: the route wires refunds to every ending and Ultra is decided by plan, not the request", () => {
+  const chat = src("app/api/chat/route.ts");
+  for (const hook of [/charge\?\.fail\("AI key missing"\)/, /onError: async[\s\S]{0,160}charge\?\.fail\("provider error"\)/,
+    /onAbort: async[\s\S]{0,80}charge\?\.fail\("client disconnected"\)/, /onFinish: async \(\{ finishReason, text \}\)[\s\S]{0,80}charge\?\.finished/,
+    /await charge\?\.finalize\(\)/, /void charge\?\.fail\("stream error"\)/, /await charge\?\.fail\("request error"\)/, /abortSignal: req\.signal/]) {
+    assert.match(chat, hook);
+  }
+  assert.doesNotMatch(chat, /ultraThinking = false \}/, "the body flag is not used directly");
+  assert.match(chat, /chatUltraAllowed\(true, \(await getUserCredits\(user\.id\)\)\.planId\)/);
+  assert.equal(m.guard.chatUltraAllowed(true, null), false, "free user asking for Ultra gets standard");
+  assert.equal(m.guard.chatUltraAllowed(true, "plan_starter"), false);
+  assert.equal(m.guard.chatUltraAllowed(true, "plan_plus"), true);
+  assert.equal(m.guard.chatUltraAllowed(true, "plan_pro_yearly"), true);
+  assert.equal(m.guard.chatUltraAllowed("true", "plan_pro"), false, "only a real boolean");
+  assert.equal(m.guard.chatChargeFor({ isAgentMessage: false, ultraThinking: false, freeTestMode: false }), 5);
+});
 
 test("legacy run: a run that fails costs 0 and leaves the balance unchanged", async () => {
   const svc = m.credits.getCreditService();
@@ -103,29 +158,67 @@ test("subscription: two concurrent grants for the same plan + month grant once",
   assert.equal(await svc.balance(u), 10 + 15000);
 });
 
-test("subscription: switching plans in the same month grants each plan in full (stacking)", async () => {
+test("plans: no stacking — upgrade mid-month adds only the difference; downgrade and repeats add nothing", async () => {
   const svc = m.credits.getCreditService();
   const u = newUser();
   const now = new Date("2026-12-26T10:00:00Z");
-  await m.store.grantSubscriptionCredits(u, "plan_starter", now);
-  await m.store.grantSubscriptionCredits(u, "plan_pro", now);
-  await m.store.grantSubscriptionCredits(u, "plan_starter", now);
-  // Documents current behaviour: 10 + 15,000 + 60,000; a downgrade back to Starter is skipped only because that month's grant exists.
-  assert.equal(await svc.balance(u), 10 + 15000 + 60000);
+  const a = await m.store.applyPlanGrant(u, "plan_starter", now);
+  assert.deepEqual(a, { ok: true, decision: { action: "grant_full", amount: 15000 } });
+  const b = await m.store.applyPlanGrant(u, "plan_pro", now);
+  assert.deepEqual(b, { ok: true, decision: { action: "grant_difference", amount: 45000 } });
+  const c = await m.store.applyPlanGrant(u, "plan_starter", now);
+  assert.deepEqual(c, { ok: true, decision: { action: "none", reason: "downgrade_next_cycle" } });
+  const d = await m.store.applyPlanGrant(u, "plan_pro", now);
+  assert.deepEqual(d, { ok: true, decision: { action: "none", reason: "same_plan" } });
+  assert.equal(await svc.balance(u), 10 + 60000, "never more than the top plan's month");
 });
 
-test(
-  "top-up: replaying the same purchase request must not grant twice",
-  { todo: "BUG: /api/buy-credits uses a random reference unless the client sends Idempotency-Key, and grants with no payment" },
-  async () => {
-    const svc = m.credits.getCreditService();
-    const u = newUser();
-    for (let i = 0; i < 2; i += 1) {
-      await svc.grant({ userId: u, amount: 600, kind: "purchase", referenceId: m.credits.actionReference("purchase", null), description: "replay" });
-    }
-    assert.equal(await svc.balance(u), 10 + 600, "a replayed request should be recognised as the same purchase");
-  },
-);
+test("plans: plus -> pro upgrade after starter -> plus counts every earlier grant", async () => {
+  const svc = m.credits.getCreditService();
+  const u = newUser();
+  const now = new Date("2026-12-10T10:00:00Z");
+  await m.store.applyPlanGrant(u, "plan_starter", now);
+  await m.store.applyPlanGrant(u, "plan_plus", now);
+  await m.store.applyPlanGrant(u, "plan_pro", now);
+  await m.store.applyPlanGrant(u, "plan_pro", now);
+  assert.equal(await svc.balance(u), 10 + 60000);
+});
+
+test("plans: renewal grants once per month; a replay in the same month is a no-op; downgrade applies next cycle", async () => {
+  const svc = m.credits.getCreditService();
+  const u = newUser();
+  await m.store.applyPlanGrant(u, "plan_pro", new Date("2026-11-03T10:00:00Z"));
+  await Promise.all([
+    m.store.applyPlanGrant(u, "plan_starter", new Date("2026-12-03T10:00:00Z")),
+    m.store.applyPlanGrant(u, "plan_starter", new Date("2026-12-03T10:00:00Z")),
+  ]);
+  assert.equal(await svc.balance(u), 10 + 60000 + 15000, "Dec renews at the cheaper plan, once");
+  assert.deepEqual(m.store.planGrantDecision(null, 15000), { action: "grant_full", amount: 15000 });
+  assert.deepEqual(m.store.planGrantDecision(15000, 30000), { action: "grant_difference", amount: 15000 });
+  assert.deepEqual(m.store.planGrantDecision(30000, 15000), { action: "none", reason: "downgrade_next_cycle" });
+});
+
+test("top-up: a replayed request (same Idempotency-Key) grants once and reports the replay", async () => {
+  const svc = m.credits.getCreditService();
+  const u = newUser();
+  const ref = m.credits.actionReference("purchase", u, "key-12345678")!;
+  const first = await svc.grant({ userId: u, amount: 600, kind: "purchase", referenceId: ref, description: "top-up" });
+  const second = await svc.grant({ userId: u, amount: 600, kind: "purchase", referenceId: ref, description: "top-up" });
+  assert.deepEqual(first, { ok: true, alreadyGranted: false });
+  assert.deepEqual(second, { ok: true, alreadyGranted: true });
+  assert.equal(await svc.balance(u), 10 + 600);
+});
+
+test("top-up: no key (or a bad one) gives no reference, and the route refuses the request", () => {
+  assert.equal(m.credits.actionReference("purchase", "u1", null), null);
+  assert.equal(m.credits.actionReference("purchase", "u1", "short"), null);
+  assert.equal(m.credits.actionReference("purchase", "u1", "bad key with spaces"), null);
+  assert.notEqual(m.credits.actionReference("purchase", "u1", "same-key-123"), m.credits.actionReference("purchase", "u2", "same-key-123"), "keys are scoped per user");
+  const route = src("app/api/buy-credits/route.ts");
+  assert.match(route, /if \(!referenceId\)[\s\S]{0,120}status: 400/);
+  assert.doesNotMatch(route, /randomUUID/);
+  assert.match(src("components/dashboard/BuyCreditsModal.tsx"), /"Idempotency-Key": purchaseKey\.current/);
+});
 
 test("payments: plan and top-up routes refuse to grant (501) before any grant code runs", () => {
   for (const route of ["app/api/subscribe/route.ts", "app/api/buy-credits/route.ts"]) {
@@ -133,7 +226,7 @@ test("payments: plan and top-up routes refuse to grant (501) before any grant co
     const gate = code.indexOf("if (!isAdminGrantAllowed(user))");
     assert.ok(gate > 0, `${route} checks the payment gate`);
     assert.match(code.slice(gate, gate + 120), /return paymentsNotOpenResponse\(\)/, `${route} returns 501`);
-    const grant = Math.max(code.indexOf("grantSubscriptionCredits(user.id"), code.indexOf(".grant({"));
+    const grant = Math.max(code.indexOf("applyPlanGrant(user.id"), code.indexOf(".grant({"));
     assert.ok(grant > gate, `${route}: the gate comes before the grant`);
   }
 });
@@ -205,4 +298,36 @@ test("run-workflow: every request needs a signed-in user; only the session user 
   assert.match(route, /body\.userId && body\.userId !== sessionUser\.id[\s\S]{0,120}status: 403/, "a different body.userId is refused");
   assert.match(route, /const userId = sessionUser\.id;/);
   assert.doesNotMatch(route, /checkCredits\(body\.userId|chargedUserId = body\.userId|if \(body\.userId\) \{/, "no charge path keyed on the request body");
+});
+
+/* ── Phase 2: costs and runs ──────────────────────────────────────── */
+
+test("costs: agent build is a flat 50 (test run included), whatever the plan size", async () => {
+  const costs = await import("./costs.ts");
+  const service = await import("../agent/production/service.ts");
+  assert.equal(costs.AGENT_BUILD_COST, 50);
+  const plan = (n: number) => ({ steps: Array.from({ length: n }, (_, i) => ({ id: `s${i}`, integration: "whatsapp" })) }) as never;
+  assert.equal(service.estimateBuildCost(plan(1)), 50);
+  assert.equal(service.estimateBuildCost(plan(8)), 50);
+});
+
+test("costs: a step is 1 credit flat — no per-app surcharges", async () => {
+  const wf = await import("../workflow/cost/calculator.ts");
+  const ir = { steps: [{ id: "a", integration: "whatsapp" }, { id: "b", integration: "email" }, { id: "c" }] } as never;
+  const c = wf.calculateExecutionCost(ir);
+  assert.equal(c.total, 3);
+  assert.equal(c.integrationSurcharge, 0);
+});
+
+test("runs: simulated (not deployed) runs are refused and never charged", () => {
+  for (const r of ["app/api/run-automation/route.ts", "app/api/webhook/[id]/route.ts"]) {
+    const code = src(r);
+    assert.doesNotMatch(code, /execution-engine|runAutomation|chargeForRun\(/, `${r} must not use the simulated runner`);
+    assert.match(code, /return jsonError\(NOT_DEPLOYED_MESSAGE, 409\)/);
+  }
+  assert.match(m.guard.NOT_DEPLOYED_MESSAGE, /Nothing was charged/);
+  const wf = src("app/api/run-workflow/route.ts");
+  assert.doesNotMatch(wf, /case "mock_action"/, "no fake-success step type");
+  assert.match(wf, /A failed run costs 0[\s\S]{0,120}\.refund\(/);
+  assert.doesNotMatch(wf, /completedAmount: calculateWorkflowCost/);
 });

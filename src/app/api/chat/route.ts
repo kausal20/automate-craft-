@@ -26,7 +26,8 @@ import {
 } from "ai";
 import { getCurrentUser } from "@/lib/auth";
 import { GUEST_CREDITS_MESSAGE, getCreditService } from "@/lib/credits";
-import { chatChargeFor, chatFreeTestMode } from "@/lib/credits/run-guard";
+import { ChatCharge, chatChargeFor, chatFreeTestMode, chatUltraAllowed } from "@/lib/credits/run-guard";
+import { getUserCredits } from "@/lib/credit-store";
 import { handleRouteError, jsonError } from "@/lib/api";
 import { env } from "@/lib/env";
 import { createLogger } from "@/lib/logger";
@@ -328,6 +329,7 @@ function splitStreamText(text: string) {
 
 export async function POST(req: Request) {
   const requestId = crypto.randomUUID();
+  let charge: ChatCharge | null = null;
 
   try {
     const user = await getCurrentUser();
@@ -348,7 +350,7 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { id, chatId: bodyChatId, messages, ultraThinking = false } = body as {
+    const { id, chatId: bodyChatId, messages, ultraThinking: ultraRequested } = body as {
       id?: string;
       chatId?: string;
       messages: UIMessage[];
@@ -389,7 +391,14 @@ export async function POST(req: Request) {
     // Decide BEFORE charging: messages the agent handles (preview/draft) are free;
     // the only charge on that journey is the build at confirm.
     const isAgentMessage = await looksLikeAutomationRequest(sessionId, latestUserText);
+    // Ultra Thinking is the server's decision (active plan), never the request body's.
+    const ultraThinking =
+      !isAgentMessage && ultraRequested === true
+        ? chatUltraAllowed(true, (await getUserCredits(user.id)).planId)
+        : false;
     const creditCost = chatChargeFor({ isAgentMessage, ultraThinking, freeTestMode: CHAT_FREE_TEST_MODE });
+    // Reserved now (an empty balance is refused up front), kept only if the reply finishes.
+    charge = new ChatCharge({ userId: user.id, referenceId: `chat:${requestId}`, cost: creditCost });
     if (creditCost > 0) {
       const charged = await getCreditService().reserve({
         userId: user.id,
@@ -406,6 +415,8 @@ export async function POST(req: Request) {
     }
 
     const onFinish = async ({ messages: finishedMessages }: { messages: UIMessage[] }) => {
+      // Anything not confirmed as a finished reply is refunded (disconnects included).
+      await charge?.finalize();
       await persistChatMessages({
         userId: user.id,
         chatId: resolvedChatId,
@@ -449,9 +460,10 @@ export async function POST(req: Request) {
           writer.write({
             type: "text-delta",
             id: textId,
-            delta: "OPENAI_API_KEY is missing. Add it to .env.local and restart the dev server.",
+            delta: "OPENAI_API_KEY is missing. Add it to .env.local and restart the dev server. Nothing was charged.",
           });
           writer.write({ type: "text-end", id: textId });
+          await charge?.fail("AI key missing");
           return;
         }
 
@@ -466,7 +478,17 @@ export async function POST(req: Request) {
             system: CONVERSATION_PROMPT,
             messages: modelMsgs,
             maxOutputTokens: ultraThinking ? ULTRA_MAX_OUTPUT_TOKENS : STANDARD_MAX_OUTPUT_TOKENS,
-            onError: ({ error }) => log.error(`[${requestId}] streamText provider error`, error),
+            abortSignal: req.signal,
+            onError: async ({ error }) => {
+              log.error(`[${requestId}] streamText provider error`, error);
+              await charge?.fail("provider error");
+            },
+            onAbort: async () => {
+              await charge?.fail("client disconnected");
+            },
+            onFinish: async ({ finishReason, text }) => {
+              await charge?.finished({ finishReason, text });
+            },
           });
         }, CHAT_RETRY_POLICY);
 
@@ -475,6 +497,7 @@ export async function POST(req: Request) {
       onFinish,
       onError: (error) => {
         log.error(`[${requestId}] chat stream failed`, error);
+        void charge?.fail("stream error");
         return createPublicProviderError(error);
       },
     });
@@ -482,6 +505,7 @@ export async function POST(req: Request) {
     return createUIMessageStreamResponse({ stream });
   } catch (error) {
     log.error(`[${requestId}] chat stream error`, error);
+    await charge?.fail("request error");
     if (isContextWindowError(error)) {
       return jsonError(CONTEXT_WINDOW_ERROR_MESSAGE, 413);
     }

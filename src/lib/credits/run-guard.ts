@@ -10,7 +10,10 @@
  *    confirm. The free test mode comes from env only and is off by default.
  */
 
+import { planIncludesUltra } from "@/lib/plans";
+import { AI_REPLY_COST } from "./costs";
 import { getCreditService } from "./index";
+import type { CreditService } from "./service";
 
 export type ChargedRun<T> =
   | { ok: true; result: T; charged: number }
@@ -58,7 +61,11 @@ export async function chargeForRun<T>(input: {
   return { ok: true, result, charged: reservation.charged };
 }
 
-export const CHAT_STANDARD_COST = 5;
+/** Answer for a run of an automation that has no real deployment (nothing simulated, nothing charged). */
+export const NOT_DEPLOYED_MESSAGE =
+  "This automation isn't switched on yet, so it can't run. Nothing was charged.";
+
+export const CHAT_STANDARD_COST = AI_REPLY_COST;
 export const CHAT_ULTRA_COST = 10;
 
 /** Env-only switch, off by default, never on in production. */
@@ -66,7 +73,65 @@ export function chatFreeTestMode(env: NodeJS.ProcessEnv = process.env): boolean 
   return env.CHAT_FREE_TEST_MODE === "true" && env.NODE_ENV !== "production";
 }
 
+/**
+ * The chat fee, decided on the server. `ultraThinking` here must already be
+ * the SERVER's decision (see chatUltraAllowed) — never the request body.
+ */
 export function chatChargeFor(input: { isAgentMessage: boolean; ultraThinking: boolean; freeTestMode: boolean }): number {
   if (input.isAgentMessage || input.freeTestMode) return 0;
   return input.ultraThinking ? CHAT_ULTRA_COST : CHAT_STANDARD_COST;
+}
+
+/** Ultra Thinking only when asked for AND the user's active plan includes it. */
+export function chatUltraAllowed(requested: unknown, activePlanId: string | null): boolean {
+  return requested === true && planIncludesUltra(activePlanId);
+}
+
+/**
+ * One chat reply's charge. The fee is reserved before the reply (so an empty
+ * balance is refused up front) and KEPT only when the reply finished with text.
+ * Every other ending — missing API key, provider error, thrown error, client
+ * disconnect, empty reply — refunds it in full. Refund is idempotent.
+ */
+export class ChatCharge {
+  private succeededFlag = false;
+  private refunded: Promise<void> | null = null;
+
+  constructor(
+    private readonly input: { userId: string; referenceId: string; cost: number },
+    private readonly credits: Pick<CreditService, "refund"> = getCreditService(),
+  ) {}
+
+  get charged(): boolean {
+    return this.input.cost > 0;
+  }
+
+  get succeeded(): boolean {
+    return this.succeededFlag;
+  }
+
+  /** The model finished. Keep the fee only if it produced text and did not end in an error. */
+  finished(result: { finishReason?: string; text?: string }): Promise<void> {
+    const ok = result.finishReason !== "error" && (result.text ?? "").trim().length > 0;
+    if (ok && !this.refunded) {
+      this.succeededFlag = true;
+      return Promise.resolve();
+    }
+    return this.fail("reply did not finish");
+  }
+
+  /** Give the fee back (once), unless the reply already succeeded. */
+  fail(reason: string): Promise<void> {
+    if (!this.charged || this.succeededFlag) return Promise.resolve();
+    this.refunded ??= this.credits
+      .refund({ userId: this.input.userId, referenceId: this.input.referenceId, description: `Refund: chat reply failed (${reason})` })
+      .then(() => undefined)
+      .catch(() => undefined);
+    return this.refunded;
+  }
+
+  /** End of the response: anything not confirmed as a success is refunded. */
+  finalize(): Promise<void> {
+    return this.succeededFlag ? Promise.resolve() : this.fail("no finished reply");
+  }
 }

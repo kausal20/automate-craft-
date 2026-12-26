@@ -11,7 +11,7 @@ import {
 import {
   checkCredits,
   deductWorkflowCredits,
-  calculateWorkflowCost,
+
   type CreditDeductionResult,
 } from "@/lib/workflow-credits";
 
@@ -100,13 +100,8 @@ async function runStep(step: WorkflowStep) {
       return { waitedMs: safeMs };
     }
 
-    case "mock_action": {
-      const actionName = getStringConfig(step, "action") || "Mock action";
-      const message = `${actionName} completed successfully.`;
-
-      log.info("Workflow mock action step:", actionName);
-      return { message };
-    }
+    // "mock_action" was removed: it reported success for work that never
+    // happened, and charged for it. Unknown step types fail below (refunded).
 
     case "google_sheets.append_row": {
       const sheetId = getStringConfig(step, "sheetId");
@@ -314,15 +309,14 @@ export async function POST(request: Request) {
           }
         }
 
-        // --- Keep only the completed steps (1 credit each); refund the rest ---
+        // --- A failed run costs 0: refund the whole reservation ---
         if (chargedUserId && creditReference) {
-          const completed = stepResults.filter((r) => r.status === "success").length;
-          await getCreditService().settle({
+          await getCreditService().refund({
             userId: chargedUserId,
             referenceId: creditReference,
-            completedAmount: calculateWorkflowCost(completed),
-            description: "Refund for workflow steps that did not run",
+            description: "Refund for a workflow that failed",
           });
+          creditResult = creditResult ? { ...creditResult, cost: 0 } : creditResult;
         }
 
         // --- Mark run as failed ---

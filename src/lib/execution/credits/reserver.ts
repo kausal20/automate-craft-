@@ -4,8 +4,8 @@
  *
  *   reserveRunCredits — deduct the estimate up front (ledger row carries the run id,
  *                       written by the RPC in the same transaction; no post-hoc tagging).
- *   settleRunCredits  — on the run's final state: keep the cost of the steps that
- *                       actually completed, refund the rest to the same purses.
+ *   settleRunCredits  — on the run's final state: success keeps the reservation;
+ *                       failure refunds ALL of it (a failed run costs 0).
  *   refundRunCredits  — give the whole reservation back (e.g. the adapter never ran).
  *
  * All three are idempotent per run id at the database level (unique index on
@@ -74,11 +74,7 @@ export type SettleInput = {
   referenceId: string;
   /** Final run state. */
   succeeded: boolean;
-  /**
-   * Step ids that completed successfully. When known, a failed run keeps the
-   * cost of exactly these steps (from the reservation's per-step costs) and
-   * refunds the rest. When unknown, a failed run is refunded in full.
-   */
+  /** Step ids that completed (logged only: a failed run is always refunded in full). */
   completedStepIds?: string[] | null;
 };
 
@@ -92,15 +88,13 @@ export async function settleRunCredits(input: SettleInput): Promise<{ kept: numb
     return { kept: r.ok ? r.kept ?? 0 : 0, refunded: 0 };
   }
 
-  let completedAmount = 0;
-  const perStep = (reservation?.metadata.per_step ?? null) as Record<string, number> | null;
-  if (input.completedStepIds && perStep) {
-    completedAmount = input.completedStepIds.reduce((sum, id) => sum + (Number(perStep[id]) || 0), 0);
-  }
+  // A failed run costs nothing: the whole reservation goes back, whatever
+  // steps completed (completedStepIds is kept for logs only).
+  void input.completedStepIds;
   const r = await credits.settle({
     userId,
     referenceId: input.referenceId,
-    completedAmount,
+    completedAmount: 0,
     description: `Refund for failed run ${input.referenceId}`,
   });
   return { kept: r.ok ? r.kept ?? 0 : 0, refunded: r.ok ? r.refunded : 0 };

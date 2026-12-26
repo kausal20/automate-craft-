@@ -26,6 +26,12 @@ export async function POST(request: Request) {
       return paymentsNotOpenResponse();
     }
 
+    // A top-up is applied once per Idempotency-Key: a replayed request is a no-op.
+    const referenceId = actionReference("purchase", user.id, request.headers.get("idempotency-key"));
+    if (!referenceId) {
+      return NextResponse.json({ error: "Missing or invalid Idempotency-Key header." }, { status: 400 });
+    }
+
     const { packageId, customCredits } = await request.json();
 
     let creditsToAdd = 0;
@@ -60,7 +66,7 @@ export async function POST(request: Request) {
       userId: user.id,
       amount: creditsToAdd,
       kind: "purchase",
-      referenceId: actionReference("purchase", request.headers.get("idempotency-key")),
+      referenceId,
       description: `Purchased ${desc}`,
       metadata: { package_id: packageId },
     });
@@ -72,7 +78,8 @@ export async function POST(request: Request) {
       );
     }
 
-    return NextResponse.json({ success: true, creditsAdded: creditsToAdd });
+    // A replay of an applied request returns the same answer and adds nothing.
+    return NextResponse.json({ success: true, creditsAdded: creditsToAdd, replayed: granted.alreadyGranted });
   } catch (error) {
     console.error("Failed to buy credits:", error);
     return NextResponse.json(

@@ -229,6 +229,11 @@ export class CreditService {
     return this.backend.find(referenceId, "deduct");
   }
 
+  /** The grant row for a reference and kind (amount, owner, metadata), or null. */
+  async findGrant(referenceId: string, kind: GrantKind): Promise<LedgerRow | null> {
+    return this.backend.find(referenceId, kind);
+  }
+
   async isGranted(referenceId: string, kind: GrantKind): Promise<boolean> {
     return (await this.backend.find(referenceId, kind)) !== null;
   }

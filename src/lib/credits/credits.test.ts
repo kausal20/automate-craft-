@@ -97,7 +97,7 @@ test("subscription grant called twice in the same month = granted once; next mon
   assert.deepEqual(await purses(u), { plan: 10 + 30000, extra: 0 });
   const subs = (await rows(u)).filter((r) => r.type === "subscription");
   assert.equal(subs.length, 1);
-  assert.equal(subs[0].referenceId, `subscription:${u}:plan_plus:2026-11`);
+  assert.equal(subs[0].referenceId, `subscription:${u}:2026-11`, "one plan grant per user + month");
   const db = await m.local.readLocalDatabase();
   assert.equal(db.subscriptions.filter((s) => s.userId === u).length, 1, "no second subscription row either");
 
@@ -105,10 +105,10 @@ test("subscription grant called twice in the same month = granted once; next mon
   assert.equal((await rows(u)).filter((r) => r.type === "subscription").length, 2);
 });
 
-test("yearly plan grants 12x the monthly amount from the one plans config", async () => {
+test("yearly plan is billed yearly but grants the MONTHLY amount per month", async () => {
   const u = newUser();
   await m.store.grantSubscriptionCredits(u, "plan_pro_yearly", new Date("2026-11-01T00:00:00Z"));
-  assert.deepEqual(await purses(u), { plan: 10 + 60000 * 12, extra: 0 });
+  assert.deepEqual(await purses(u), { plan: 10 + 60000, extra: 0 });
   assert.equal(await m.store.grantSubscriptionCredits(u, "plan_unknown"), false);
 });
 
@@ -116,7 +116,7 @@ test("plans config is the single source: Starter 15000, Plus 30000, Pro 60000; l
   assert.equal(m.plans.planGrant("plan_starter")!.credits, 15000);
   assert.equal(m.plans.planGrant("plan_plus")!.credits, 30000);
   assert.equal(m.plans.planGrant("plan_pro")!.credits, 60000);
-  assert.equal(m.plans.planGrant("plan_starter_yearly")!.credits, 180000);
+  assert.equal(m.plans.planGrant("plan_starter_yearly")!.credits, 15000, "yearly grants per month too");
   const db = await m.local.readLocalDatabase();
   assert.equal(db.plans.find((p) => p.id === "plan_plus")!.credits, 30000);
   assert.equal(db.plans.find((p) => p.id === "plan_plus")!.price, "₹2000", "prices untouched");
@@ -187,7 +187,7 @@ test("legacy path: insufficient credits never start the run and leave a plain no
   assert.ok(logs.some((l) => /“Daily report” stopped because you ran out of credits/.test(l.action)));
 });
 
-test("orchestrator path: failed run keeps completed steps and refunds the rest; unknown steps = full refund", async () => {
+test("orchestrator path: a failed run is refunded in full (completed steps or not); success keeps it", async () => {
   const svc = m.credits.getCreditService();
   const u = newUser();
   await svc.grant({ userId: u, amount: 90, kind: "purchase", referenceId: "o-buy-" + u, description: "buy" });
@@ -195,22 +195,22 @@ test("orchestrator path: failed run keeps completed steps and refunds the rest; 
   await m.reserver.reserveRunCredits({ userId: u, amount: 10, referenceId: "run-a-" + u, perStep: { a: 2, b: 3, c: 5 } });
   assert.equal(await svc.balance(u), 90);
   const s1 = await m.reserver.settleRunCredits({ referenceId: "run-a-" + u, succeeded: false, completedStepIds: ["a", "b"] });
-  assert.deepEqual(s1, { kept: 5, refunded: 5 });
-  assert.equal(await svc.balance(u), 95);
+  assert.deepEqual(s1, { kept: 0, refunded: 10 }, "failed run = 0 credits, even with completed steps");
+  assert.equal(await svc.balance(u), 100);
 
   await m.reserver.reserveRunCredits({ userId: u, amount: 10, referenceId: "run-b-" + u, perStep: { a: 2, b: 3, c: 5 } });
   const s2 = await m.reserver.settleRunCredits({ referenceId: "run-b-" + u, succeeded: false, completedStepIds: null });
   assert.deepEqual(s2, { kept: 0, refunded: 10 });
-  assert.equal(await svc.balance(u), 95);
+  assert.equal(await svc.balance(u), 100);
 
   await m.reserver.reserveRunCredits({ userId: u, amount: 10, referenceId: "run-c-" + u, perStep: { a: 10 } });
   const s3 = await m.reserver.settleRunCredits({ referenceId: "run-c-" + u, succeeded: true });
   assert.deepEqual(s3, { kept: 10, refunded: 0 });
-  assert.equal(await svc.balance(u), 85);
+  assert.equal(await svc.balance(u), 90);
 
   // Settling twice changes nothing.
   await m.reserver.settleRunCredits({ referenceId: "run-a-" + u, succeeded: false, completedStepIds: ["a", "b"] });
-  assert.equal(await svc.balance(u), 85);
+  assert.equal(await svc.balance(u), 90);
 });
 
 test("partial refund returns the extra purse first (charged last), then plan", async () => {
