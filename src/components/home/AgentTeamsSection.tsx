@@ -23,7 +23,8 @@ function ChatScene({ reduce }: { reduce: boolean }) {
         initial={{ opacity: 0, y: reduce ? 0 : 10 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, margin: "-60px" }}
-        transition={{ duration: reduce ? 0 : 0.45, delay: reduce ? 0 : 0.55, ease: EASE }}
+        animate={reduce ? undefined : { opacity: [0, 1, 1, 0.25, 1] }}
+        transition={{ duration: reduce ? 0 : 5.5, delay: reduce ? 0 : 0.55, repeat: reduce ? 0 : Infinity, times: [0, 0.12, 0.78, 0.9, 1], ease: EASE }}
       >
         It reaches you tomorrow by 2 pm. Want the tracking link?
       </motion.div>
@@ -89,12 +90,12 @@ function TeamScene({ reduce }: { reduce: boolean }) {
             ease: EASE,
           }}
         >
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] py-1.5 pl-1.5 pr-4 text-sm font-semibold text-white">
+          <motion.span animate={reduce ? undefined : { borderColor: ["rgba(255,255,255,0.1)", "rgba(79,142,247,0.65)", "rgba(255,255,255,0.1)"] }} transition={{ duration: 3.6, repeat: Infinity, delay: index * 1.2, ease: "easeInOut" }} className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] py-1.5 pl-1.5 pr-4 text-sm font-semibold text-white">
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent/15 text-accent">
               <pill.icon className="h-3.5 w-3.5" />
             </span>
             {pill.label}
-          </span>
+          </motion.span>
           {pill.note ? (
             <span className="text-xs font-medium text-accent/80">{pill.note}</span>
           ) : null}

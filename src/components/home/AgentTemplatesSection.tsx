@@ -42,7 +42,7 @@ export default function AgentTemplatesSection() {
               <button
                 type="button"
                 onClick={() => setSelected(template)}
-                className="group flex h-full w-full flex-col rounded-[24px] border border-white/[0.07] bg-[#101114] p-6 text-left transition-all duration-300 hover:-translate-y-1 hover:border-accent/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+                className="group flex h-full w-full flex-col rounded-[24px] border border-white/[0.07] bg-[#101114] p-6 text-left transition-all duration-300 hover:-translate-y-1.5 hover:border-accent/40 hover:shadow-[0_24px_60px_rgba(79,142,247,0.16)] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
               >
                 <span className="inline-flex w-fit rounded-full bg-accent/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-accent ring-1 ring-accent/15">
                   {template.type}

@@ -1,3 +1,6 @@
+"use client";
+
+import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, CheckCircle2, Clock3, MessageSquare, Workflow } from "lucide-react";
 import { STEP_COST } from "@/lib/plans";
 
@@ -17,6 +20,7 @@ const proofSteps = [
 ];
 
 export default function ProductProofSection() {
+  const reduceMotion = useReducedMotion() ?? false;
   return (
     <section className="relative border-t border-white/[0.04] bg-[#09090b] px-5 py-20 sm:px-8 lg:px-10">
       <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:items-center">
@@ -52,13 +56,13 @@ export default function ProductProofSection() {
 
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
             {proofSteps.map((step, index) => (
-              <div key={step.label} className="relative rounded-2xl border border-white/[0.06] bg-white/[0.025] p-4">
+              <motion.div key={step.label} className="relative rounded-2xl border border-white/[0.06] bg-white/[0.025] p-4" initial={{ opacity: 0, y: reduceMotion ? 0 : 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ duration: reduceMotion ? 0 : 0.55, delay: reduceMotion ? 0 : index * 0.35, ease: [0.22, 1, 0.36, 1] }}>
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/25">
                     {step.label}
                   </span>
                   {index < proofSteps.length - 1 ? (
-                    <ArrowRight className="hidden h-3.5 w-3.5 text-white/18 sm:block" />
+                    <motion.span animate={reduceMotion ? undefined : { x: [0, 4, 0], opacity: [0.35, 1, 0.35] }} transition={{ duration: 1.8, repeat: Infinity, delay: index * 0.35 }} className="hidden sm:block"><ArrowRight className="h-3.5 w-3.5 text-accent" /></motion.span>
                   ) : (
                     <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300/70" />
                   )}
@@ -66,7 +70,7 @@ export default function ProductProofSection() {
                 <p className="mt-5 min-h-10 text-sm font-semibold leading-5 text-white/80">
                   {step.value}
                 </p>
-              </div>
+              </motion.div>
             ))}
           </div>
 

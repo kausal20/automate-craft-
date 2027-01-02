@@ -208,6 +208,8 @@ export default function HeroSection({
         className="relative flex min-h-screen items-center overflow-hidden pb-10 pt-24 md:pb-14"
       >
         <HeroScene isPromptFocused={isPromptFocused} />
+        <motion.div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-24 h-72 w-[42rem] max-w-[90vw] -translate-x-1/2 rounded-full bg-accent/[0.13] blur-[110px]" animate={reduceMotion ? undefined : { x: ["-52%", "-46%", "-52%"], opacity: [0.7, 1, 0.7] }} transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }} />
+        <motion.div aria-hidden="true" className="pointer-events-none absolute -left-24 bottom-10 h-56 w-56 rounded-full bg-accent/[0.07] blur-[90px]" animate={reduceMotion ? undefined : { y: [0, -28, 0] }} transition={{ duration: 11, repeat: Infinity, ease: "easeInOut" }} />
 
         <motion.div
           style={{ y: heroY, opacity: heroOpacity }}
@@ -218,7 +220,7 @@ export default function HeroSection({
             <motion.div
               initial={{ opacity: 0, y: reduceMotion ? 0 : 24 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: reduceMotion ? 0 : 0.7, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: reduceMotion ? 0 : 0.85, delay: reduceMotion ? 0 : 0.15, ease: [0.22, 1, 0.36, 1] }}
             >
               <h1 className="mx-auto max-w-4xl text-[3.3rem] font-semibold leading-[1.05] tracking-[-0.06em] text-foreground sm:text-[4.4rem] lg:text-[5.4rem]">
                 {user ? (
@@ -243,7 +245,7 @@ export default function HeroSection({
               initial={{ opacity: 0, y: reduceMotion ? 0 : 24 }}
               animate={{ opacity: 1, y: 0 }}
               whileHover={{ scale: reduceMotion ? 1 : 1.012, y: reduceMotion ? 0 : -3 }}
-              transition={{ duration: reduceMotion ? 0 : 0.55, delay: reduceMotion ? 0 : 0.08, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: reduceMotion ? 0 : 0.55, delay: reduceMotion ? 0 : 0.38, ease: [0.22, 1, 0.36, 1] }}
               className="group relative mx-auto my-10 max-w-[600px] cursor-text"
               onClick={() => promptRef.current?.focus()}
             >
