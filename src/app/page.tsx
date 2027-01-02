@@ -1,5 +1,6 @@
 import HeroSection from "@/components/HeroSection";
 import ProductProofSection from "@/components/home/ProductProofSection";
+import AgentTeamsSection from "@/components/home/AgentTeamsSection";
 import { getCurrentUser } from "@/lib/auth";
 import { isOpenAccessMode } from "@/lib/env";
 import { isGuestUser } from "@/lib/guest-access";
@@ -19,6 +20,7 @@ export default async function Home() {
         user={authenticatedUser}
         allowAnonymousSubmit={isOpenAccessMode()}
       />
+      <AgentTeamsSection />
       <ProductProofSection />
     </>
   );

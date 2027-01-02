@@ -17,9 +17,15 @@ import type { AuthenticatedUser } from "@/lib/automation";
 import { MAX_INITIAL_PROMPT_CHARS, truncateText } from "@/lib/ai/context-limits";
 
 const promptExamples = [
-  "Send WhatsApp message when someone fills my form",
-  "Automatically reply to new leads with email",
-  "Save form data to Google Sheets and notify me",
+  "Make a sales calling agent for my business",
+  "Make a support chat agent for my website",
+  "Make an agent team to run my online store",
+];
+
+const exampleChips = [
+  { label: "Sales calling agent", prompt: "Make a sales calling agent for my business" },
+  { label: "Support chat agent", prompt: "Make a support chat agent for my website" },
+  { label: "Agent team for my store", prompt: "Make an agent team to run my online store" },
 ];
 
 type SpeechRecognitionEventLike = {
@@ -190,17 +196,18 @@ export default function HeroSection({
               <h1 className="mx-auto max-w-4xl text-[3.3rem] font-semibold leading-[1.05] tracking-[-0.06em] text-foreground sm:text-[4.4rem] lg:text-[5.4rem]">
                 {user ? (
                   <>
-                    Ready to build automation,<br />
+                    Ready to build your AI agent,<br />
                     <span className="text-accent">{user.name || "User"}</span>
                   </>
                 ) : (
                   <>
-                    <span className="text-accent">Describe it.</span><br />We Build it.
+                    <span className="text-accent">Describe it.</span><br />We build your AI agent.
                   </>
                 )}
               </h1>
               <p className="mx-auto mt-6 max-w-2xl text-[1.02rem] leading-8 text-foreground/62 sm:text-lg">
-                Describe your workflow and get a ready-to-run automation.
+                Build chat, voice, and calling agents from one prompt — then use them
+                alone, or together as an AI team.
               </p>
             </motion.div>
 
@@ -307,7 +314,7 @@ export default function HeroSection({
                         <motion.button
                           onClick={(e) => { e.stopPropagation(); handleSubmit(); }}
                           disabled={!canSubmit}
-                          aria-label="Send automation prompt"
+                          aria-label="Send agent prompt"
                           whileTap={canSubmit && !reduceMotion ? { scale: 0.94, rotate: 8 } : undefined}
                           className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition-all duration-300 ease-out z-10 ${
                             canSubmit
@@ -323,6 +330,23 @@ export default function HeroSection({
                 </div>
               </div>
             </motion.div>
+
+            {/* ── Example chips ── */}
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {exampleChips.map((chip) => (
+                <button
+                  key={chip.label}
+                  type="button"
+                  onClick={() => {
+                    setPrompt(chip.prompt);
+                    promptRef.current?.focus();
+                  }}
+                  className="rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-medium text-foreground/70 transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/40 hover:text-foreground"
+                >
+                  {chip.label}
+                </button>
+              ))}
+            </div>
           </div>
         </motion.div>
       </section>
