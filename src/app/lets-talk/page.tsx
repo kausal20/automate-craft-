@@ -223,7 +223,7 @@ export default function LetsTalkPage() {
   const sections = [
     { title: "Basic Info", desc: "Let's start with who you are." },
     { title: "Business Context", desc: "Help us understand your scale." },
-    { title: "Automation Need", desc: "What are we building?" },
+    { title: "Your Agent", desc: "What job should it do?" },
     { title: "Tech & Complexity", desc: "Your technical background." },
     { title: "Priority & Budget", desc: "Project timeline & scope." },
     { title: "Final Details", desc: "Anything else we should know?" }
@@ -250,7 +250,7 @@ export default function LetsTalkPage() {
           Let&apos;s build something <span className="text-transparent bg-clip-text bg-gradient-to-r from-accent to-blue-400">powerful.</span>
         </h1>
         <p className="text-white/50 text-[17px] font-medium max-w-[600px] mx-auto">
-          Share your process. We will design the perfect custom automation architecture for your business.
+          Tell us the job — calling leads, answering customers, booking meetings. We&apos;ll design the right agent, or agent team, for your business.
         </p>
       </div>
 
@@ -390,9 +390,9 @@ export default function LetsTalkPage() {
                   {/* STEP 3: Automation Need */}
                   {step === 3 && (
                     <div className="space-y-2">
-                      <Field label="What do you want to automate?" error={errors.automationGoal}>
+                      <Field label="What job should your agent do?" error={errors.automationGoal}>
                         <textarea value={form.automationGoal} onChange={e => updateForm("automationGoal", e.target.value)}
-                          className={textareaClasses(!!errors.automationGoal)} placeholder="Describe the workflow or manual task you hate doing..." />
+                          className={textareaClasses(!!errors.automationGoal)} placeholder="e.g. Call every new lead within 5 minutes and book a meeting..." />
                       </Field>
                       
                       <Field label="Which tools do you currently use? (Optional)">
@@ -416,7 +416,7 @@ export default function LetsTalkPage() {
                   {/* STEP 4: Tech & Complexity */}
                   {step === 4 && (
                     <div className="space-y-2">
-                      <Field label="Have you used automation tools before?" error={errors.usedAutomation}>
+                      <Field label="Have you used AI agents or automation tools before?" error={errors.usedAutomation}>
                         <div className="flex gap-4">
                            <button type="button" onClick={() => updateForm("usedAutomation", true)}
                               className={`flex-1 h-[52px] rounded-xl border font-semibold transition-all ${form.usedAutomation === true ? "bg-accent/10 border-accent text-accent" : "bg-[#111] border-white/10 text-white/70 hover:border-white/30"}`}>
@@ -443,12 +443,12 @@ export default function LetsTalkPage() {
                         </AnimatePresence>
                       </div>
 
-                      <Field label="How complex do you expect your automation to be?" error={errors.complexity}>
+                      <Field label="How complex is the job for your agent?" error={errors.complexity}>
                         <div className="space-y-3">
                           {[
                             { id: "Simple", desc: "1-2 steps (e.g. Form to Email)" },
                             { id: "Medium", desc: "Multi-step (e.g. CRM to Sheets)" },
-                            { id: "Complex", desc: "Advanced workflows with AI & custom logic" }
+                            { id: "Complex", desc: "A team of agents with custom rules" }
                           ].map(com => (
                              <button key={com.id} type="button" onClick={() => updateForm("complexity", com.id)}
                                className={`w-full text-left px-5 py-4 rounded-xl border transition-all flex justify-between items-center ${form.complexity === com.id ? "bg-accent/5 border-accent" : "bg-[#111] border-white/10 hover:border-white/30"}`}>

@@ -4,11 +4,11 @@ import { FREE_PLAN } from "@/lib/plans";
 export const metadata: Metadata = {
   title: "Pricing — AutomateCraft",
   description:
-    `Simple, credit-based pricing for AI-powered automation. Start free with ${FREE_PLAN.monthlyCredits} credits a month — no credit card required. Scale with Starter, Plus, Pro, or Enterprise plans.`,
+    `Pay with credits for the agents you build and the work they do. Start free with ${FREE_PLAN.monthlyCredits} credits a month — no credit card required. Move up when your agents handle more calls, chats, and bookings.`,
   openGraph: {
     title: "Pricing — AutomateCraft",
     description:
-      `Simple, credit-based pricing for AI-powered automation. Start free with ${FREE_PLAN.monthlyCredits} credits a month.`,
+      `Pay with credits for the agents you build and the work they do. Start free with ${FREE_PLAN.monthlyCredits} credits a month.`,
   },
 };
 

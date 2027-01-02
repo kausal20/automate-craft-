@@ -4,16 +4,16 @@ import Link from "next/link";
 import { ArrowRight, MessageCircle, Bell, Route } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "AutomateCraft for Support Teams — Automate Escalation & Routing",
+  title: "AutomateCraft for Support Teams — An Agent on Every Ticket",
   description:
-    "Escalate, route, and resolve support tickets automatically. Get WhatsApp alerts for high-priority issues.",
+    "A support agent answers common questions instantly, routes the rest to the right person, and alerts you on WhatsApp when a ticket is urgent.",
 };
 
 const painPoints = [
   {
     icon: Route,
     title: "Route tickets to the right team",
-    description: "Automatically assign tickets by category, priority, or keyword — no manual triage needed.",
+    description: "Your agent reads each ticket and sends it to the right team by category and priority — no manual triage.",
     color: "text-blue-400",
     bg: "bg-blue-400/10",
   },
@@ -34,15 +34,15 @@ const painPoints = [
 ];
 
 const useCases = [
-  { title: "Support Ticket Escalation", flow: "Zendesk → WhatsApp", steps: 2 },
-  { title: "SLA Breach Alert", flow: "Freshdesk → Slack → PagerDuty", steps: 3 },
-  { title: "Customer Satisfaction Follow-up", flow: "Zendesk → Gmail", steps: 2 },
+  { title: "Support Escalation Agent", flow: "Zendesk → WhatsApp", steps: 2 },
+  { title: "SLA Watch Agent", flow: "Freshdesk → Slack → PagerDuty", steps: 3 },
+  { title: "Customer Follow-up Agent", flow: "Zendesk → Gmail", steps: 2 },
 ];
 
 export default function SupportPage() {
   return (
     <>
-      <PageIntro eyebrow="For Support Teams" title="Escalate, route, and resolve — automatically" description="Stop manually triaging tickets. AutomateCraft routes, escalates, and notifies so your team can focus on solving problems." />
+      <PageIntro eyebrow="For Support Teams" title="An agent on every ticket, day and night" description="Stop triaging tickets by hand. Your support agent answers the easy ones, routes the hard ones, and escalates before customers wait too long." />
       <section className="site-container pb-28">
         <div className="grid gap-5 sm:grid-cols-3">
           {painPoints.map((pp) => {
@@ -60,7 +60,7 @@ export default function SupportPage() {
         </div>
 
         <div className="mt-20">
-          <h2 className="text-2xl font-semibold tracking-tight text-white">Popular support automations</h2>
+          <h2 className="text-2xl font-semibold tracking-tight text-white">Jobs support teams hand to agents</h2>
           <div className="mt-6 grid gap-4 sm:grid-cols-3">
             {useCases.map((uc) => (
               <div key={uc.title} className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-5">
@@ -74,7 +74,7 @@ export default function SupportPage() {
 
         <div className="mt-16 text-center">
           <Link href="/signup" className="inline-flex h-11 items-center gap-2 rounded-full bg-gradient-to-r from-accent to-blue-600 px-7 text-[14px] font-semibold text-white shadow-[0_4px_16px_rgba(59,130,246,0.25)] transition-all hover:shadow-[0_8px_24px_rgba(59,130,246,0.35)] hover:translate-y-[-1px]">
-            Automate your support <ArrowRight className="h-4 w-4" />
+            Build your support agent <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
       </section>

@@ -8,7 +8,7 @@ import { FREE_PLAN } from "@/lib/plans";
 
 export const metadata: Metadata = {
   title: "Create Account",
-  description: `Sign up for AutomateCraft — ${FREE_PLAN.signupCredits} free credits, no credit card required. Build AI automations in minutes.`,
+  description: `Sign up for AutomateCraft — ${FREE_PLAN.signupCredits} free credits, no credit card required. Build your first AI agent in minutes.`,
 };
 
 type SearchParams = Promise<{

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useEffectEvent,
   useRef,
@@ -17,9 +18,15 @@ import type { AuthenticatedUser } from "@/lib/automation";
 import { MAX_INITIAL_PROMPT_CHARS, truncateText } from "@/lib/ai/context-limits";
 
 const promptExamples = [
-  "Send WhatsApp message when someone fills my form",
-  "Automatically reply to new leads with email",
-  "Save form data to Google Sheets and notify me",
+  "Make a sales calling agent for my business",
+  "Make a support chat agent for my website",
+  "Make an agent team to run my online store",
+];
+
+const exampleChips = [
+  { label: "Sales calling agent", prompt: "Make a sales calling agent for my business" },
+  { label: "Support chat agent", prompt: "Make a support chat agent for my website" },
+  { label: "Agent team for my store", prompt: "Make an agent team to run my online store" },
 ];
 
 type SpeechRecognitionEventLike = {
@@ -105,6 +112,32 @@ export default function HeroSection({
     return () => clearInterval(interval);
   }, [prompt]);
 
+  const typePrompt = useCallback((text: string) => {
+    promptRef.current?.focus();
+    if (reduceMotion) {
+      setPrompt(text);
+      return;
+    }
+    setPrompt("");
+    let index = 0;
+    const step = Math.max(1, Math.ceil(text.length / 60));
+    const timer = setInterval(() => {
+      index += step;
+      setPrompt(text.slice(0, index));
+      if (index >= text.length) clearInterval(timer);
+    }, 16);
+  }, [reduceMotion]);
+
+  useEffect(() => {
+    const onUseTemplate = (event: Event) => {
+      const detail = (event as CustomEvent<{ prompt?: string }>).detail;
+      if (detail?.prompt) typePrompt(detail.prompt);
+    };
+    window.addEventListener("automatecraft:use-template", onUseTemplate);
+    return () =>
+      window.removeEventListener("automatecraft:use-template", onUseTemplate);
+  }, [typePrompt]);
+
   const handleSubmit = () => {
     if (!prompt.trim()) return;
 
@@ -175,6 +208,8 @@ export default function HeroSection({
         className="relative flex min-h-screen items-center overflow-hidden pb-10 pt-24 md:pb-14"
       >
         <HeroScene isPromptFocused={isPromptFocused} />
+        <motion.div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-24 h-72 w-[42rem] max-w-[90vw] -translate-x-1/2 rounded-full bg-accent/[0.13] blur-[110px]" animate={reduceMotion ? undefined : { x: ["-52%", "-46%", "-52%"], opacity: [0.7, 1, 0.7] }} transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }} />
+        <motion.div aria-hidden="true" className="pointer-events-none absolute -left-24 bottom-10 h-56 w-56 rounded-full bg-accent/[0.07] blur-[90px]" animate={reduceMotion ? undefined : { y: [0, -28, 0] }} transition={{ duration: 11, repeat: Infinity, ease: "easeInOut" }} />
 
         <motion.div
           style={{ y: heroY, opacity: heroOpacity }}
@@ -183,33 +218,34 @@ export default function HeroSection({
           <div className="mx-auto w-full max-w-4xl text-center">
             {/* ── Headline ── */}
             <motion.div
-              initial={false}
+              initial={{ opacity: 0, y: reduceMotion ? 0 : 24 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: reduceMotion ? 0 : 0.7, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: reduceMotion ? 0 : 0.85, delay: reduceMotion ? 0 : 0.15, ease: [0.22, 1, 0.36, 1] }}
             >
               <h1 className="mx-auto max-w-4xl text-[3.3rem] font-semibold leading-[1.05] tracking-[-0.06em] text-foreground sm:text-[4.4rem] lg:text-[5.4rem]">
                 {user ? (
                   <>
-                    Ready to build automation,<br />
+                    Ready to build your AI agent,<br />
                     <span className="text-accent">{user.name || "User"}</span>
                   </>
                 ) : (
                   <>
-                    <span className="text-accent">Describe it.</span><br />We Build it.
+                    <span className="text-accent">Describe it.</span><br />We build your AI agent.
                   </>
                 )}
               </h1>
               <p className="mx-auto mt-6 max-w-2xl text-[1.02rem] leading-8 text-foreground/62 sm:text-lg">
-                Describe your workflow and get a ready-to-run automation.
+                Build chat, voice, and calling agents from one prompt — then use them
+                alone, or together as an AI team.
               </p>
             </motion.div>
 
             {/* ── Floating Composer Card ── */}
             <motion.div
-              initial={false}
+              initial={{ opacity: 0, y: reduceMotion ? 0 : 24 }}
               animate={{ opacity: 1, y: 0 }}
               whileHover={{ scale: reduceMotion ? 1 : 1.012, y: reduceMotion ? 0 : -3 }}
-              transition={{ duration: reduceMotion ? 0 : 0.55, delay: reduceMotion ? 0 : 0.08, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: reduceMotion ? 0 : 0.55, delay: reduceMotion ? 0 : 0.38, ease: [0.22, 1, 0.36, 1] }}
               className="group relative mx-auto my-10 max-w-[600px] cursor-text"
               onClick={() => promptRef.current?.focus()}
             >
@@ -251,10 +287,10 @@ export default function HeroSection({
                     <div className="relative">
                       {!prompt ? (
                         <div className="pointer-events-none absolute inset-0 text-[1rem] leading-[1.55] sm:text-[1.05rem] overflow-hidden">
-                          <AnimatePresence mode="popLayout">
+                          <AnimatePresence mode="wait">
                             <motion.div
                               key={exampleIndex}
-                              initial={false}
+                              initial={{ opacity: 0, y: reduceMotion ? 0 : 12 }}
                               animate={{ opacity: 1, y: 0 }}
                               exit={{ opacity: 0, y: -15 }}
                               transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
@@ -291,6 +327,20 @@ export default function HeroSection({
 
                       <div className="flex items-center gap-2.5 ml-auto">
                         <motion.button
+                          onClick={(e) => { e.stopPropagation(); handleSubmit(); }}
+                          disabled={!canSubmit}
+                          type="button"
+                          whileTap={canSubmit && !reduceMotion ? { scale: 0.97 } : undefined}
+                          className={`inline-flex h-9 items-center justify-center rounded-full px-4 text-sm font-semibold transition-all duration-300 ease-out z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                            canSubmit
+                              ? "bg-accent text-white shadow-[0_8px_18px_rgba(79,142,247,0.3)] hover:bg-[#5c95fb]"
+                              : "bg-white/10 text-white/30 opacity-80 border border-white/5"
+                          }`}
+                        >
+                          Build my agent
+                        </motion.button>
+
+                        <motion.button
                           onClick={toggleListening}
                           type="button"
                           aria-label={isListening ? "Stop listening" : "Start dictation"}
@@ -307,7 +357,7 @@ export default function HeroSection({
                         <motion.button
                           onClick={(e) => { e.stopPropagation(); handleSubmit(); }}
                           disabled={!canSubmit}
-                          aria-label="Send automation prompt"
+                          aria-label="Send agent prompt"
                           whileTap={canSubmit && !reduceMotion ? { scale: 0.94, rotate: 8 } : undefined}
                           className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition-all duration-300 ease-out z-10 ${
                             canSubmit
@@ -323,6 +373,20 @@ export default function HeroSection({
                 </div>
               </div>
             </motion.div>
+
+            {/* ── Example chips ── */}
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {exampleChips.map((chip) => (
+                <button
+                  key={chip.label}
+                  type="button"
+                  onClick={() => typePrompt(chip.prompt)}
+                  className="rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-medium text-foreground/70 transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/40 hover:text-foreground"
+                >
+                  {chip.label}
+                </button>
+              ))}
+            </div>
           </div>
         </motion.div>
       </section>

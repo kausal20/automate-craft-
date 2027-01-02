@@ -7,7 +7,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Sign In",
-  description: "Sign in to your AutomateCraft account to manage automations.",
+  description: "Sign in to manage your agents and agent teams.",
 };
 
 type SearchParams = Promise<{

@@ -20,7 +20,7 @@ import {
 export const metadata: Metadata = {
   title: "Integrations",
   description:
-    "60+ integrations supported. Connect your CRM, messaging, forms, spreadsheets, and more — AutomateCraft detects what your workflow needs.",
+    "Connect your agents to WhatsApp, your CRM, calendar, forms, and spreadsheets, so they can message customers, book meetings, and update records for you.",
 };
 
 const categories = [
@@ -185,14 +185,13 @@ export default function IntegrationsPage() {
             Integrations
           </span>
           <h1 className="mt-5 text-4xl font-semibold tracking-[-0.04em] text-white sm:text-5xl">
-            Connect everything<br className="hidden sm:block" /> your workflow needs
+            Your agents, connected to<br className="hidden sm:block" /> the tools you already use
           </h1>
           <p className="mt-4 text-[16px] leading-7 text-white/35 max-w-xl mx-auto">
-            {totalLive}+ integrations live. AutomateCraft detects which connectors
-            your automation requires and checks credential state automatically.
+            {totalLive}+ tools your agents can use. Tell us the job and AutomateCraft connects the right ones — WhatsApp for messages, calendar for bookings, CRM for records.
           </p>
           <p className="mt-3 text-[12px] text-white/20">
-            All integrations powered by n8n runtime
+            Connect once; every agent you build can use your tools
           </p>
         </div>
 
@@ -233,13 +232,13 @@ export default function IntegrationsPage() {
         {/* Bottom CTA */}
         <div className="mt-16 text-center">
           <p className="text-[13px] text-white/25 mb-6">
-            Need an integration we don&apos;t have? Custom webhooks and REST APIs are always available.
+            Need a tool your agent can&apos;t reach yet? Tell us — custom connections are available.
           </p>
           <Link
             href="/signup"
             className="cta-glow inline-flex h-12 items-center gap-2 rounded-full bg-accent px-8 text-[15px] font-semibold text-white shadow-[0_4px_24px_rgba(59,130,246,0.25)] transition-all hover:shadow-[0_8px_32px_rgba(59,130,246,0.35)] hover:-translate-y-0.5"
           >
-            Start building for free <ArrowRight className="h-4 w-4" />
+            Build your first agent free <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
       </div>

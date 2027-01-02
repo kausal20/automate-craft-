@@ -5,9 +5,9 @@ import { FREE_PLAN } from "@/lib/plans";
 import { ArrowRight, Zap, Clock, DollarSign } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "AutomateCraft for Startups — Ship Faster, Automate the Rest",
+  title: "AutomateCraft for Startups — Ship Product, Let Agents Handle Customers",
   description:
-    "Stop wasting dev hours on manual workflows. AutomateCraft lets startups automate lead routing, invoice sync, and customer onboarding in minutes.",
+    "Your team builds product. Your agents answer leads, chase invoices, and onboard customers — set up in minutes.",
 };
 
 const painPoints = [
@@ -23,7 +23,7 @@ const painPoints = [
     icon: Clock,
     title: "Manual processes drain your hours",
     description:
-      "Every lead that sits unrouted, every invoice that waits for a copy-paste — it costs you time you don't have. Automate it once, run it forever.",
+      "Every lead that sits unrouted, every invoice that waits for a copy-paste — it costs you time you don't have. Give it to an agent once, and it handles it every time.",
     color: "text-blue-400",
     bg: "bg-blue-400/10",
   },
@@ -31,7 +31,7 @@ const painPoints = [
     icon: DollarSign,
     title: "You can't afford a full ops team",
     description:
-      "Hiring an operations engineer costs $120K/year. AutomateCraft gives you an ops layer for the price of a SaaS subscription.",
+      "Hiring an operations engineer costs $120K/year. An agent team gives you that ops cover for the price of a SaaS subscription.",
     color: "text-emerald-400",
     bg: "bg-emerald-400/10",
   },
@@ -39,7 +39,7 @@ const painPoints = [
 
 const starterTemplates = [
   {
-    title: "Lead Routing Pipeline",
+    title: "Lead Follow-up Agent",
     flow: "Typeform → WhatsApp → HubSpot",
     steps: 4,
   },
@@ -49,7 +49,7 @@ const starterTemplates = [
     steps: 3,
   },
   {
-    title: "Customer Onboarding",
+    title: "Onboarding Agent",
     flow: "Stripe → Gmail → Notion",
     steps: 4,
   },
@@ -60,8 +60,8 @@ export default function StartupsPage() {
     <>
       <PageIntro
         eyebrow="For Startups"
-        title="Ship faster. Automate the boring parts."
-        description="You're building a product, not copy-pasting data between tabs. Describe what needs to happen, and AutomateCraft wires it up."
+        title="Ship product. Agents handle the rest."
+        description="You're building a product, not answering the same lead questions all day. Describe the job and your agent takes it."
       />
 
       <section className="site-container pb-20">
@@ -100,8 +100,8 @@ export default function StartupsPage() {
           <div className="mt-8 grid gap-4 sm:grid-cols-3">
             {[
               { step: "01", title: "Describe", desc: "\"When a new lead fills my Typeform, send them a WhatsApp message and add to HubSpot.\"" },
-              { step: "02", title: "Review", desc: "AutomateCraft generates a blueprint. You see every trigger, action, and condition before anything runs." },
-              { step: "03", title: "Deploy", desc: "One click. Your automation runs 24/7 on n8n infrastructure. You get notified when it fires." },
+              { step: "02", title: "Review", desc: "You see your agent's full plan — what it says, asks, and uses — before it talks to anyone." },
+              { step: "03", title: "Launch", desc: "One click and your agent starts work, day and night. You get notified about every result that matters." },
             ].map((item) => (
               <div key={item.step} className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-5">
                 <span className="text-[11px] font-mono font-bold text-accent/50">{item.step}</span>
@@ -140,7 +140,7 @@ export default function StartupsPage() {
         <div className="mt-20 rounded-xl border border-accent/10 bg-accent/[0.03] p-8 text-center">
           <h3 className="text-xl font-semibold text-white">Start free. No credit card.</h3>
           <p className="mt-2 text-[14px] text-white/40">
-            {FREE_PLAN.signupCredits} free credits on signup. Build your first automation in under 3 minutes.
+            {FREE_PLAN.signupCredits} free credits on signup. Build your first agent in minutes.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-4">
             <Link

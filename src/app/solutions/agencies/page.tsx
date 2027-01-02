@@ -4,23 +4,23 @@ import Link from "next/link";
 import { ArrowRight, Building2, Users, Layers } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "AutomateCraft for Agencies — Build Automations for Clients",
+  title: "AutomateCraft for Agencies — Build AI Agents for Every Client",
   description:
-    "Deliver automation workflows for your clients in minutes, not weeks.",
+    "Give every client a sales, support, or booking agent in minutes, not weeks.",
 };
 
 const valueProps = [
   {
     icon: Building2,
-    title: "Build automations for every client",
-    description: "Each client gets their own workspace. Describe their workflow, generate the blueprint, and deploy — all without touching code.",
+    title: "An agent for every client",
+    description: "Each client gets their own agent in their own workspace. Describe the job, review the plan, and launch — no code.",
     color: "text-violet-400",
     bg: "bg-violet-400/10",
   },
   {
     icon: Users,
     title: "Hand off with confidence",
-    description: "Every automation comes with a clear blueprint showing triggers, steps, and outcomes. Clients see exactly what runs.",
+    description: "Every agent comes with a clear plan: what it says, what it asks, and when it hands over. Clients see exactly how it will talk to their customers.",
     color: "text-blue-400",
     bg: "bg-blue-400/10",
   },
@@ -36,7 +36,7 @@ const valueProps = [
 export default function AgenciesPage() {
   return (
     <>
-      <PageIntro eyebrow="For Agencies" title="Build automations for clients in minutes" description="Deliver workflow automation as a service. Describe what the client needs, review the blueprint, and deploy." />
+      <PageIntro eyebrow="For Agencies" title="Build AI agents for clients in minutes" description="Sell agents as a service: support chats, sales calls, and booking agents your clients can see working from day one." />
       <section className="site-container pb-28">
         <div className="grid gap-5 sm:grid-cols-3">
           {valueProps.map((vp) => {

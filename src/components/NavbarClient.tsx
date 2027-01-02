@@ -68,9 +68,9 @@ export default function NavbarClient({
     >
       <div
         className={`mx-auto max-w-[1180px] rounded-2xl transition-all duration-300 ${
-          scrolled
-            ? "glass-nav shadow-[0_10px_30px_rgba(0,0,0,0.6)]"
-            : "bg-white/[0.03] shadow-[0_4px_18px_rgba(0,0,0,0.2)] backdrop-blur-sm"
+          scrolled || open
+            ? "glass-nav border border-white/10 bg-[#0a0a0a]/90 shadow-[0_10px_30px_rgba(0,0,0,0.6)] backdrop-blur-xl"
+            : "border border-white/10 bg-[#0a0a0a]/70 shadow-[0_4px_18px_rgba(0,0,0,0.2)] backdrop-blur-md"
         }`}
       >
         <div className="flex items-center justify-between px-4 py-2 md:px-5">

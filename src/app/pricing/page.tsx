@@ -40,12 +40,12 @@ const plans: Plan[] = [
     name: "Free",
     free: true,
     audience: "For trying AutomateCraft",
-    description: "Start free, no card needed. Build and run your first automations.",
+    description: "Start free, no card needed. Build your first agent and put it to work.",
     features: [
       `${fmt(FREE_PLAN.monthlyCredits)} credits / month`,
-      `${FREE_PLAN.maxActiveAutomations} active automations`,
+      `${FREE_PLAN.maxActiveAutomations} active agents`,
       `${FREE_PLAN.maxConnectedAccounts} app connections`,
-      "Preview every automation free",
+      "Preview every agent free before it goes live",
     ],
     cta: "Start Free",
   },
@@ -54,10 +54,10 @@ const plans: Plan[] = [
     key: "starter",
     name: "Starter",
     audience: "For individuals starting out",
-    description: "Perfect for beginners who want to automate simple tasks and explore AI automation.",
+    description: "For your first agent — answering common questions or following up with new leads.",
     features: [
       `${fmt(PLANS.starter.monthlyCredits)} credits / month`,
-      "Unlimited automations",
+      "Unlimited agents",
       "All connectors",
       "Form to email alerts",
     ],
@@ -68,12 +68,12 @@ const plans: Plan[] = [
     key: "plus",
     name: "Plus",
     audience: "For growing teams",
-    description: "Ideal for businesses automating leads, follow-ups, and customer communication.",
+    description: "For businesses whose agents call leads, follow up on WhatsApp, and answer customers every day.",
     features: [
       `${fmt(PLANS.plus.monthlyCredits)} credits / month`,
-      "Unlimited automations",
+      "Unlimited agents",
       "All connectors",
-      "CRM and WhatsApp workflows",
+      "Agents connected to your CRM and WhatsApp",
       "__ultra_thinking__",
     ],
     cta: "Get Started",
@@ -84,12 +84,12 @@ const plans: Plan[] = [
     key: "pro",
     name: "Pro",
     audience: "For advanced users",
-    description: "Best for scaling businesses running multiple automations daily.",
+    description: "For growing businesses running a team of agents across sales, support, and bookings.",
     features: [
       `${fmt(PLANS.pro.monthlyCredits)} credits / month`,
-      "Unlimited automations",
+      "Unlimited agents",
       "All connectors",
-      "Conditional logic flows",
+      "Agents that follow your rules and hand over to a human when needed",
       "__ultra_thinking__",
     ],
     cta: "Get Started",
@@ -101,11 +101,11 @@ const plans: Plan[] = [
     priceYearlyLabel: "Let's Talk",
     billedYearlyLabel: "Custom yearly billing",
     audience: "For high-scale needs",
-    description: "For teams that need fully customized automation solutions and infrastructure.",
+    description: "For companies that want a custom AI team built around how they sell and support customers.",
     features: [
       "Custom credit volume",
-      "Custom automation systems",
-      "Dedicated infrastructure setup",
+      "Custom agent teams for your business",
+      "Dedicated setup for your agents and tools",
       "Custom integrations support",
       "Dedicated account manager",
       "Priority support access",
@@ -430,8 +430,8 @@ export default function PricingPage() {
 
       <PageIntro
         eyebrow="Pricing"
-        title="Simple, transparent pricing"
-        description="Choose the plan that fits your business needs. Upgrade anytime as you grow."
+        title="Pay for agents that do real work"
+        description="Start with one agent. Add more — or a full agent team — as the work grows."
       />
 
       <div className="mb-16 flex justify-center">
