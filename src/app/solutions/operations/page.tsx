@@ -4,9 +4,9 @@ import Link from "next/link";
 import { ArrowRight, Repeat, FileSpreadsheet, AlertTriangle } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "AutomateCraft for Operations Teams — Automate Manual Workflows",
+  title: "AutomateCraft for Operations Teams — Agents for the Busywork",
   description:
-    "Replace spreadsheet copy-paste, manual data entry, and report generation with reliable automations that run 24/7.",
+    "Hand spreadsheet copy-paste, data entry, and weekly reports to an ops agent that works around the clock.",
 };
 
 const painPoints = [
@@ -30,17 +30,17 @@ const painPoints = [
     icon: AlertTriangle,
     title: "Things break silently",
     description:
-      "A missed invoice, an unrouted ticket, an unfollowed lead — you don't know until it's too late. Automations have built-in error handling and alerts.",
+      "A missed invoice, an unrouted ticket, an unfollowed lead — you don't know until it's too late. Your agent retries, logs what happened, and alerts you when a human needs to step in.",
     color: "text-amber-400",
     bg: "bg-amber-400/10",
   },
 ];
 
 const useCases = [
-  { title: "Weekly Report Generator", flow: "Google Sheets → Gmail", steps: 2 },
-  { title: "Invoice Sync", flow: "Stripe → Sheets → Slack", steps: 3 },
-  { title: "E-commerce Order Notify", flow: "Shopify → WhatsApp → Sheets", steps: 3 },
-  { title: "New Customer Onboarding", flow: "Stripe → Gmail → Notion", steps: 4 },
+  { title: "Weekly Report Agent", flow: "Google Sheets → Gmail", steps: 2 },
+  { title: "Invoice Agent", flow: "Stripe → Sheets → Slack", steps: 3 },
+  { title: "Order Update Agent", flow: "Shopify → WhatsApp → Sheets", steps: 3 },
+  { title: "Customer Onboarding Agent", flow: "Stripe → Gmail → Notion", steps: 4 },
 ];
 
 export default function OperationsPage() {
@@ -48,8 +48,8 @@ export default function OperationsPage() {
     <>
       <PageIntro
         eyebrow="For Operations Teams"
-        title="Replace manual workflows with reliable automation"
-        description="Stop copy-pasting between tabs. Describe the workflow, review the blueprint, and let AutomateCraft handle the execution."
+        title="Give the busywork to an agent"
+        description="Stop copy-pasting between tabs. Describe the job once, review the agent's plan, and let it keep your records, reports, and updates moving."
       />
 
       <section className="site-container pb-28">
@@ -69,8 +69,8 @@ export default function OperationsPage() {
         </div>
 
         <div className="mt-20">
-          <h2 className="text-2xl font-semibold tracking-tight text-white">Common ops automations</h2>
-          <p className="mt-2 text-[14px] text-white/35">Each takes under 3 minutes to set up.</p>
+          <h2 className="text-2xl font-semibold tracking-tight text-white">Jobs ops teams hand to agents</h2>
+          <p className="mt-2 text-[14px] text-white/35">Each agent is ready to test in minutes.</p>
           <div className="mt-8 grid gap-4 sm:grid-cols-2">
             {useCases.map((uc) => (
               <div key={uc.title} className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.02] px-5 py-4">
@@ -89,7 +89,7 @@ export default function OperationsPage() {
             href="/signup"
             className="inline-flex h-11 items-center gap-2 rounded-full bg-gradient-to-r from-accent to-blue-600 px-7 text-[14px] font-semibold text-white shadow-[0_4px_16px_rgba(59,130,246,0.25)] transition-all hover:shadow-[0_8px_24px_rgba(59,130,246,0.35)] hover:translate-y-[-1px]"
           >
-            Start automating
+            Build your ops agent
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>

@@ -17,9 +17,9 @@ import {
 } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Automation Templates — AutomateCraft",
+  title: "Agent Templates — AutomateCraft",
   description:
-    "Start from a proven workflow. Browse 12+ pre-built automation templates for sales, support, operations, and more.",
+    "Start from a ready agent. Browse templates for sales calls, support chats, bookings, and follow-ups — then make each one yours.",
 };
 
 const categories = [
@@ -35,8 +35,8 @@ const categories = [
 const templates = [
   {
     icon: MessageCircle,
-    title: "Lead Routing Pipeline",
-    description: "Route new form submissions to WhatsApp and your CRM instantly.",
+    title: "Lead Follow-up Agent",
+    description: "Replies to every new lead on WhatsApp in under a minute and saves them to your CRM.",
     integrations: ["Typeform", "WhatsApp", "HubSpot"],
     steps: 4,
     category: "sales",
@@ -45,8 +45,8 @@ const templates = [
   },
   {
     icon: CreditCard,
-    title: "Invoice Sync",
-    description: "Save new Stripe invoices to Sheets and notify your team on Slack.",
+    title: "Invoice Agent",
+    description: "Saves every Stripe invoice to Sheets and tells your team on Slack, so nothing is chased by hand.",
     integrations: ["Stripe", "Google Sheets", "Slack"],
     steps: 3,
     category: "finance",
@@ -55,8 +55,8 @@ const templates = [
   },
   {
     icon: HeadphonesIcon,
-    title: "Support Ticket Escalation",
-    description: "Alert you on WhatsApp when a ticket is marked high-priority.",
+    title: "Support Escalation Agent",
+    description: "Watches your tickets and alerts you on WhatsApp the moment one turns urgent.",
     integrations: ["Zendesk", "WhatsApp"],
     steps: 2,
     category: "support",
@@ -65,8 +65,8 @@ const templates = [
   },
   {
     icon: Calendar,
-    title: "Meeting Follow-up",
-    description: "Send a follow-up email after every Calendly meeting, log it in CRM.",
+    title: "Meeting Follow-up Agent",
+    description: "Sends a personal follow-up after every meeting and logs the outcome in your CRM.",
     integrations: ["Calendly", "Gmail", "HubSpot"],
     steps: 3,
     category: "sales",
@@ -75,8 +75,8 @@ const templates = [
   },
   {
     icon: Users,
-    title: "New Customer Onboarding",
-    description: "Welcome new Stripe customers with an email and Notion checklist.",
+    title: "Customer Onboarding Agent",
+    description: "Welcomes new customers, answers their first questions, and sets up their checklist.",
     integrations: ["Stripe", "Gmail", "Notion"],
     steps: 4,
     category: "ops",
@@ -85,8 +85,8 @@ const templates = [
   },
   {
     icon: BarChart3,
-    title: "Social Mention Alert",
-    description: "Get a Slack ping when your brand is mentioned on Twitter.",
+    title: "Brand Mention Agent",
+    description: "Watches for mentions of your brand and pings your team on Slack with a suggested reply.",
     integrations: ["Twitter API", "Slack"],
     steps: 2,
     category: "marketing",
@@ -95,8 +95,8 @@ const templates = [
   },
   {
     icon: FileText,
-    title: "Weekly Report Generator",
-    description: "Compile Google Sheets data and email a summary every Monday.",
+    title: "Weekly Report Agent",
+    description: "Reads your Sheets every Monday and emails you a summary you can actually act on.",
     integrations: ["Google Sheets", "Gmail"],
     steps: 2,
     category: "ops",
@@ -105,8 +105,8 @@ const templates = [
   },
   {
     icon: ShoppingCart,
-    title: "E-commerce Order Notify",
-    description: "Send a WhatsApp confirmation and log orders to Sheets.",
+    title: "Order Update Agent",
+    description: "Confirms every order on WhatsApp and keeps your order sheet up to date.",
     integrations: ["Shopify", "WhatsApp", "Sheets"],
     steps: 3,
     category: "ops",
@@ -115,8 +115,8 @@ const templates = [
   },
   {
     icon: Users,
-    title: "HR Leave Request",
-    description: "Route leave requests from Google Forms to Slack for approval.",
+    title: "Leave Request Agent",
+    description: "Collects leave requests, sends them for approval, and tells the employee the answer.",
     integrations: ["Google Forms", "Slack", "Sheets"],
     steps: 3,
     category: "hr",
@@ -125,8 +125,8 @@ const templates = [
   },
   {
     icon: PenTool,
-    title: "Content Publish Pipeline",
-    description: "Publish from Notion to WordPress and announce in Slack.",
+    title: "Content Publishing Agent",
+    description: "Publishes your Notion drafts to WordPress and announces each post to your team.",
     integrations: ["Notion", "WordPress", "Slack"],
     steps: 3,
     category: "marketing",
@@ -135,8 +135,8 @@ const templates = [
   },
   {
     icon: Bug,
-    title: "Bug Report Router",
-    description: "Triage GitHub issues to Slack channels and create Jira tickets.",
+    title: "Bug Triage Agent",
+    description: "Reads new bug reports, sorts them by urgency, and creates the right Jira ticket.",
     integrations: ["GitHub", "Slack", "Jira"],
     steps: 3,
     category: "ops",
@@ -145,8 +145,8 @@ const templates = [
   },
   {
     icon: Receipt,
-    title: "Client Invoice Reminder",
-    description: "Automatically email clients when a Stripe invoice is overdue.",
+    title: "Invoice Reminder Agent",
+    description: "Politely chases overdue invoices by email until clients pay — so you don't have to.",
     integrations: ["Stripe", "Gmail"],
     steps: 2,
     category: "finance",
@@ -160,8 +160,8 @@ export default function TemplatesPage() {
     <>
       <PageIntro
         eyebrow="Templates"
-        title="Start from a proven workflow"
-        description="Browse pre-built automation templates. Pick one, customize it with your apps, and deploy in under 3 minutes."
+        title="Start from a ready agent"
+        description="Pick the job, add your business details, and your agent is ready to test. Edit anything with a prompt."
       />
 
       <section className="site-container pb-28">
@@ -241,7 +241,7 @@ export default function TemplatesPage() {
             href="/signup"
             className="mt-3 inline-flex items-center gap-2 text-[15px] font-semibold text-accent transition-colors hover:text-blue-400"
           >
-            Describe it and we&apos;ll build it
+            Describe the job and we&apos;ll build your agent
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>

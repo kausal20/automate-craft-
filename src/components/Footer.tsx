@@ -39,7 +39,7 @@ export default function Footer() {
           <div className="max-w-xs">
             <BrandMark compact={false} showName />
             <p className="mt-4 text-sm leading-7 text-white/35">
-              Automation infrastructure for modern teams. Describe workflows in plain English, review every step, and deploy with confidence.
+              AI agents that call your leads, answer your customers, and book your meetings. Describe the job in one prompt — use agents alone, or together as your AI team.
             </p>
             <div className="mt-5 flex items-center gap-2 text-[11px] text-white/20">
               <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400/60" />
@@ -111,17 +111,17 @@ export default function Footer() {
 
         {/* Infrastructure badges */}
         <div className="mt-14 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/[0.04] pt-7 text-[11px] text-white/15">
-          <a href="https://github.com/n8n-io/n8n" target="_blank" rel="noreferrer" className="hover:text-white/30 transition-colors">Powered by n8n</a>
+          <a href="/templates" className="hover:text-white/30 transition-colors">Chat agents</a>
           <span className="text-white/8">·</span>
-          <a href="https://github.com/supabase/supabase" target="_blank" rel="noreferrer" className="hover:text-white/30 transition-colors">Secured by Supabase</a>
+          <a href="/templates" className="hover:text-white/30 transition-colors">Voice & calling agents</a>
           <span className="text-white/8">·</span>
-          <a href="https://vercel.com" target="_blank" rel="noreferrer" className="hover:text-white/30 transition-colors">Deployed on Vercel</a>
+          <a href="/why-us" className="hover:text-white/30 transition-colors">Agent Teams</a>
         </div>
 
         {/* Bottom bar */}
         <div className="mt-5 flex flex-col gap-3 text-sm text-white/25 sm:flex-row sm:items-center sm:justify-between">
           <p>&copy; {new Date().getFullYear()} AutomateCraft. All rights reserved.</p>
-          <p className="text-white/20">Automation infrastructure for modern teams.</p>
+          <p className="text-white/20">AI agents for sales, support, and bookings.</p>
         </div>
       </div>
     </footer>

@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Why AutomateCraft — AI Automation That Works",
+  title: "Why AutomateCraft — Agents, Not Just Automations",
   description:
-    "See how AutomateCraft compares to Zapier, Make, and manual workflows. AI-powered builder, plain English prompts, and credit-based pricing.",
+    "Zapier and Make connect apps. AutomateCraft builds agents that talk to your customers — chat, voice, and calling agents from one prompt.",
   openGraph: {
-    title: "Why AutomateCraft — AI Automation That Works",
+    title: "Why AutomateCraft — Agents, Not Just Automations",
     description:
-      "See how AutomateCraft compares to Zapier, Make, and manual workflows.",
+      "Other tools move data between apps. AutomateCraft agents call leads, answer customers, and book meetings.",
   },
 };
 

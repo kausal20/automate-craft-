@@ -12,29 +12,29 @@ const useCases = [
     icon: Inbox,
     color: "text-blue-400",
     bg: "bg-blue-500/8 ring-blue-500/15",
-    title: "Lead Capture → CRM",
-    desc: "Form fills auto-create CRM contacts and trigger welcome emails.",
+    title: "Lead Agent → CRM",
+    desc: "A lead agent replies the moment a form is filled, saves the contact to your CRM, and starts the conversation.",
   },
   {
     icon: BellRing,
     color: "text-amber-400",
     bg: "bg-amber-500/8 ring-amber-500/15",
-    title: "Alert on Urgent Tickets",
-    desc: "Slack/WhatsApp alerts when support tickets are marked high-priority.",
+    title: "Support Agent Escalation",
+    desc: "A support agent spots urgent tickets and alerts your team on Slack or WhatsApp before customers wait too long.",
   },
   {
     icon: BarChart3,
     color: "text-emerald-400",
     bg: "bg-emerald-500/8 ring-emerald-500/15",
-    title: "Data Sync to Sheets",
-    desc: "New orders or signups logged to Google Sheets in real-time.",
+    title: "Ops Agent → Sheets",
+    desc: "An ops agent logs every new order and signup to Google Sheets, so your records are always current.",
   },
   {
     icon: CalendarClock,
     color: "text-violet-400",
     bg: "bg-violet-500/8 ring-violet-500/15",
-    title: "Scheduled Follow-ups",
-    desc: "Automatic email sequences triggered by user inactivity.",
+    title: "Follow-up Agent",
+    desc: "A follow-up agent checks in with quiet leads and customers until they reply or say no.",
   },
 ];
 
@@ -44,7 +44,7 @@ const comparisonRows: { feature: string; us: Check; zapier: Check; make: Check; 
   { feature: "AI-powered builder (no code)", us: "yes", zapier: "no", make: "no", manual: "no" },
   { feature: "Plain English prompts", us: "yes", zapier: "no", make: "no", manual: "no" },
   { feature: "Setup in under 3 minutes", us: "yes", zapier: "partial", make: "no", manual: "no" },
-  { feature: "Visual workflow preview", us: "yes", zapier: "yes", make: "yes", manual: "no" },
+  { feature: "See your agent's plan before it goes live", us: "yes", zapier: "yes", make: "yes", manual: "no" },
   { feature: "Execution logs per step", us: "yes", zapier: "partial", make: "yes", manual: "no" },
   { feature: "Credit-based pricing (no per-task fee)", us: "yes", zapier: "no", make: "partial", manual: "yes" },
   { feature: "Built-in form generation", us: "yes", zapier: "no", make: "no", manual: "no" },
@@ -62,8 +62,8 @@ export default function WhyUsPage() {
     <main className="min-h-screen">
       <PageIntro
         eyebrow="Why Us"
-        title="Automation should feel operational, not experimental."
-        description="AutomateCraft is built for teams that want AI workflows to be understandable, manageable, and dependable from the start."
+        title="Your agent should feel like a hire, not an experiment."
+        description="You see what your agent will say, which tools it can use, and when it hands over to a human — before it ever talks to a customer."
       />
 
       {/* ── Problem → Solution ── */}
@@ -76,7 +76,7 @@ export default function WhyUsPage() {
               </div>
               <h3 className="text-lg font-semibold text-white/80 mb-3">The problem</h3>
               <p className="text-[15px] leading-7 text-white/40">
-                Manual repetitive work slows teams down. Copy-pasting data between apps, sending follow-up messages by hand, and checking spreadsheets for updates — it wastes hours every week and leads to inconsistent results.
+                Leads wait hours for a reply. Support questions pile up. Bookings get missed because nobody called back. The work is simple — there just aren&apos;t enough hands.
               </p>
             </article>
           </Reveal>
@@ -87,7 +87,7 @@ export default function WhyUsPage() {
               </div>
               <h3 className="text-lg font-semibold text-white/80 mb-3">Our solution</h3>
               <p className="text-[15px] leading-7 text-white/40">
-                Describe what you need in plain English. AutomateCraft&apos;s AI builds the entire workflow — triggers, actions, connections — in under 3 minutes. You review, test, and deploy. No code, no drag-and-drop complexity.
+                Describe the job in plain English. AutomateCraft builds an agent for it — what it says, what it asks, which tools it uses. You review, test, and launch. No code, no flowcharts.
               </p>
             </article>
           </Reveal>
@@ -103,11 +103,11 @@ export default function WhyUsPage() {
                 Comparison
               </span>
               <h2 className="mt-6 text-[2.2rem] font-semibold leading-[1.05] tracking-[-0.04em] text-foreground sm:text-[2.8rem]">
-                Other tools make you build automations.<br className="hidden sm:block" />
-                We build them for you.
+                Other tools make you connect apps.<br className="hidden sm:block" />
+                We build you an agent that talks to customers.
               </h2>
               <p className="mx-auto mt-4 max-w-xl text-[15px] leading-7 text-white/35">
-                Describe what you need in one sentence. AutomateCraft generates the full workflow &mdash; triggers, actions, integrations &mdash; in under 3 minutes. No drag-and-drop. No flowcharts.
+                One sentence is enough: &ldquo;Call every new lead and book a meeting.&rdquo; AutomateCraft builds the calling agent, connects your calendar and CRM, and shows you the plan before it dials anyone.
               </p>
             </div>
           </Reveal>
@@ -152,7 +152,7 @@ export default function WhyUsPage() {
                 Use Cases
               </span>
               <h2 className="mt-6 text-[2.2rem] font-semibold leading-[1.05] tracking-[-0.04em] text-foreground sm:text-[2.8rem]">
-                Built for real workflows.
+                Agents doing real jobs.
               </h2>
             </div>
           </Reveal>
@@ -182,7 +182,7 @@ export default function WhyUsPage() {
                 Core Capabilities
               </span>
               <h2 className="mt-6 text-[2.2rem] font-semibold leading-[1.05] tracking-[-0.04em] text-foreground sm:text-[2.8rem]">
-                Built for teams that automate daily.
+                Built for businesses that talk to customers daily.
               </h2>
             </div>
           </Reveal>
@@ -190,18 +190,18 @@ export default function WhyUsPage() {
           <div className="grid gap-6 md:grid-cols-3">
             {[
               {
-                title: "Conversational AI Builder",
-                description: "Type what you want in plain English. Our AI translates it into a production-ready workflow in seconds — no drag-and-drop complexity.",
+                title: "Describe the job, get an agent",
+                description: "Say it like you'd brief a new hire: “Call new leads and book meetings.” AutomateCraft builds the agent — no code, no flowcharts.",
                 icon: Sparkles,
               },
               {
-                title: "Live Workflow Preview",
-                description: "See every step before you deploy. The slide-in panel lets you review triggers, actions, and parameters — then test with one click.",
+                title: "Review before it talks to customers",
+                description: "Read your agent's plan first: what it says, what it asks, which tools it uses. Test it, fix it, then let it work.",
                 icon: LayoutGrid,
               },
               {
-                title: "Step-by-Step Execution Logs",
-                description: "Never guess why something failed. Every run is logged with clear status markers, input/output data, and timing for rapid debugging.",
+                title: "See every conversation",
+                description: "Every call, chat, and booking is logged, so you can see exactly what your agent did and where a human should step in.",
                 icon: ClipboardList,
               },
             ].map((feature, i) => (
@@ -230,10 +230,10 @@ export default function WhyUsPage() {
           <Reveal>
             <div className="mx-auto max-w-2xl text-center">
               <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                Your first automation takes 90 seconds.
+                Your first agent is minutes away.
               </h2>
               <p className="mt-4 text-[15px] leading-7 text-white/35">
-                Start building automations in plain English. No credit card required.
+                Describe one job — calling leads, answering support, booking appointments. No code, no credit card.
               </p>
               <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
                 <Link

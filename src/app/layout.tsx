@@ -46,25 +46,25 @@ const dmMono = DM_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "AutomateCraft — Workflow Intelligence Platform",
+    default: "AutomateCraft — AI Agents That Call, Chat, and Book for You",
     template: "%s | AutomateCraft",
   },
   description:
-    "Describe workflows in plain English. Review automation blueprints. Deploy to n8n with confidence. No code required.",
+    "Describe the job in one prompt. AutomateCraft builds a chat, voice, or calling agent to do it — alone, or as part of your AI team. No code required.",
   manifest: "/manifest.json",
   metadataBase: new URL("https://automatecraft.ai"),
   openGraph: {
     type: "website",
     siteName: "AutomateCraft",
-    title: "AutomateCraft — Automation Infrastructure for Modern Teams",
+    title: "AutomateCraft — AI Agents That Call Your Leads and Answer Your Customers",
     description:
-      "Tell us what to automate. We'll build it, test it, and deploy it. Powered by n8n.",
+      "Tell us the job — calling leads, answering customers, booking meetings. We build the agent, you test it, then it starts work.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "AutomateCraft — Automation Infrastructure for Modern Teams",
+    title: "AutomateCraft — AI Agents That Call Your Leads and Answer Your Customers",
     description:
-      "Describe workflows in plain English. Review every step. Deploy to n8n with confidence.",
+      "One prompt builds your chat, voice, or calling agent. Use agents one by one, or together as an AI team.",
   },
 };
 

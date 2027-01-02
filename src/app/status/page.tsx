@@ -7,7 +7,7 @@ export const metadata: Metadata = {
 
 const services = [
   { name: "Website & Dashboard", status: "operational", uptime: "99.98%" },
-  { name: "Automation Engine", status: "operational", uptime: "99.95%" },
+  { name: "Agent Engine", status: "operational", uptime: "99.95%" },
   { name: "n8n Runtime", status: "operational", uptime: "99.92%" },
   { name: "API", status: "operational", uptime: "99.97%" },
   { name: "Authentication", status: "operational", uptime: "99.99%" },
@@ -61,7 +61,7 @@ export default function StatusPage() {
 
         {/* Footer note */}
         <p className="mt-8 text-center text-[12px] text-white/15">
-          Last updated: {new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })} · Automations execute on n8n runtime
+          Last updated: {new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })} · Your agents keep working while you check here
         </p>
       </div>
     </main>

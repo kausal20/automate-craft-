@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useEffectEvent,
   useRef,
@@ -111,6 +112,32 @@ export default function HeroSection({
     return () => clearInterval(interval);
   }, [prompt]);
 
+  const typePrompt = useCallback((text: string) => {
+    promptRef.current?.focus();
+    if (reduceMotion) {
+      setPrompt(text);
+      return;
+    }
+    setPrompt("");
+    let index = 0;
+    const step = Math.max(1, Math.ceil(text.length / 60));
+    const timer = setInterval(() => {
+      index += step;
+      setPrompt(text.slice(0, index));
+      if (index >= text.length) clearInterval(timer);
+    }, 16);
+  }, [reduceMotion]);
+
+  useEffect(() => {
+    const onUseTemplate = (event: Event) => {
+      const detail = (event as CustomEvent<{ prompt?: string }>).detail;
+      if (detail?.prompt) typePrompt(detail.prompt);
+    };
+    window.addEventListener("automatecraft:use-template", onUseTemplate);
+    return () =>
+      window.removeEventListener("automatecraft:use-template", onUseTemplate);
+  }, [typePrompt]);
+
   const handleSubmit = () => {
     if (!prompt.trim()) return;
 
@@ -189,7 +216,7 @@ export default function HeroSection({
           <div className="mx-auto w-full max-w-4xl text-center">
             {/* ── Headline ── */}
             <motion.div
-              initial={false}
+              initial={{ opacity: 0, y: reduceMotion ? 0 : 24 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: reduceMotion ? 0 : 0.7, ease: [0.22, 1, 0.36, 1] }}
             >
@@ -213,7 +240,7 @@ export default function HeroSection({
 
             {/* ── Floating Composer Card ── */}
             <motion.div
-              initial={false}
+              initial={{ opacity: 0, y: reduceMotion ? 0 : 24 }}
               animate={{ opacity: 1, y: 0 }}
               whileHover={{ scale: reduceMotion ? 1 : 1.012, y: reduceMotion ? 0 : -3 }}
               transition={{ duration: reduceMotion ? 0 : 0.55, delay: reduceMotion ? 0 : 0.08, ease: [0.22, 1, 0.36, 1] }}
@@ -258,10 +285,10 @@ export default function HeroSection({
                     <div className="relative">
                       {!prompt ? (
                         <div className="pointer-events-none absolute inset-0 text-[1rem] leading-[1.55] sm:text-[1.05rem] overflow-hidden">
-                          <AnimatePresence mode="popLayout">
+                          <AnimatePresence mode="wait">
                             <motion.div
                               key={exampleIndex}
-                              initial={false}
+                              initial={{ opacity: 0, y: reduceMotion ? 0 : 12 }}
                               animate={{ opacity: 1, y: 0 }}
                               exit={{ opacity: 0, y: -15 }}
                               transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
@@ -297,6 +324,20 @@ export default function HeroSection({
                       </p>
 
                       <div className="flex items-center gap-2.5 ml-auto">
+                        <motion.button
+                          onClick={(e) => { e.stopPropagation(); handleSubmit(); }}
+                          disabled={!canSubmit}
+                          type="button"
+                          whileTap={canSubmit && !reduceMotion ? { scale: 0.97 } : undefined}
+                          className={`inline-flex h-9 items-center justify-center rounded-full px-4 text-sm font-semibold transition-all duration-300 ease-out z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                            canSubmit
+                              ? "bg-accent text-white shadow-[0_8px_18px_rgba(79,142,247,0.3)] hover:bg-[#5c95fb]"
+                              : "bg-white/10 text-white/30 opacity-80 border border-white/5"
+                          }`}
+                        >
+                          Build my agent
+                        </motion.button>
+
                         <motion.button
                           onClick={toggleListening}
                           type="button"
@@ -337,10 +378,7 @@ export default function HeroSection({
                 <button
                   key={chip.label}
                   type="button"
-                  onClick={() => {
-                    setPrompt(chip.prompt);
-                    promptRef.current?.focus();
-                  }}
+                  onClick={() => typePrompt(chip.prompt)}
                   className="rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-medium text-foreground/70 transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/40 hover:text-foreground"
                 >
                   {chip.label}

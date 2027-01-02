@@ -3,16 +3,16 @@ import { STEP_COST } from "@/lib/plans";
 
 const proofSteps = [
   {
-    label: "Trigger",
+    label: "New lead",
     value: "New Google Form response",
   },
   {
-    label: "Process",
-    value: "AI formats lead details",
+    label: "Agent replies",
+    value: "Agent asks what they need",
   },
   {
-    label: "Notify",
-    value: "Send WhatsApp + CRM update",
+    label: "You get the booking",
+    value: "WhatsApp follow-up + CRM updated",
   },
 ];
 
@@ -23,15 +23,13 @@ export default function ProductProofSection() {
         <div>
           <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-accent/15 bg-accent/[0.05] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-accent/80">
             <Clock3 className="h-3.5 w-3.5" />
-            Product proof
+            See it work
           </div>
           <h2 className="max-w-xl text-[2rem] font-semibold leading-[1.02] tracking-[-0.045em] text-white sm:text-[2.8rem]">
-            Example automation generated in 20 seconds.
+            From one prompt to a lead agent, ready to test.
           </h2>
           <p className="mt-5 max-w-lg text-[0.98rem] leading-7 text-white/45">
-            A user describes the workflow once. AutomateCraft turns it into a
-            clear trigger, a processing step, required integrations, and a
-            ready-to-test automation preview.
+            Describe the job once — &ldquo;reply to new leads and book a call.&rdquo; AutomateCraft builds the agent, connects WhatsApp and your CRM, and shows you the plan before it talks to anyone.
           </p>
         </div>
 
@@ -46,8 +44,7 @@ export default function ProductProofSection() {
                   Prompt
                 </p>
                 <p className="mt-1 text-sm leading-6 text-white/75">
-                  When someone fills my Google Form, send the details to
-                  WhatsApp and create a CRM follow-up.
+                  When someone fills my form, reply on WhatsApp, ask what they need, and book a call.
                 </p>
               </div>
             </div>
@@ -80,11 +77,11 @@ export default function ProductProofSection() {
               </span>
               <div>
                 <p className="text-sm font-semibold text-white/85">Ready to test</p>
-                <p className="text-xs text-white/35">3 steps · 2 integrations · {3 * STEP_COST} credits per run</p>
+                <p className="text-xs text-white/35">WhatsApp + CRM · {3 * STEP_COST} credits per task</p>
               </div>
             </div>
             <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 text-xs font-semibold text-white/45">
-              Preview only
+              Test before launch
             </span>
           </div>
         </div>

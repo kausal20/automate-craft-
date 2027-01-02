@@ -6,14 +6,14 @@ import { AGENT_BUILD_COST, AI_REPLY_COST, FREE_PLAN, STEP_COST } from "@/lib/pla
 export const metadata: Metadata = {
   title: "Documentation",
   description:
-    "Get started with AutomateCraft. Learn how to describe automations, review blueprints, connect integrations, and deploy workflows.",
+    "Learn how to build chat, voice, and calling agents from a prompt, connect their tools, and put an agent team to work.",
 };
 
 const guides = [
   {
     icon: Zap,
     title: "Getting Started",
-    description: "Create your first automation in under 3 minutes. Describe what you need, review the blueprint, and deploy.",
+    description: "Build your first agent in minutes: describe the job, review its plan, test it, and let it start.",
     href: "/signup",
     cta: "Start now",
     color: "text-accent",
@@ -21,8 +21,8 @@ const guides = [
   },
   {
     icon: BookOpen,
-    title: "How Blueprints Work",
-    description: "Understand how AutomateCraft generates automation blueprints from plain-English descriptions. Learn about triggers, actions, and conditions.",
+    title: "How Agent Plans Work",
+    description: "See how a prompt becomes an agent: what it says, what it asks, which tools it uses, and when it hands over to you.",
     href: "/why-us",
     cta: "Learn more",
     color: "text-emerald-400",
@@ -31,7 +31,7 @@ const guides = [
   {
     icon: Settings,
     title: "Connecting Integrations",
-    description: "Set up credentials for WhatsApp, Slack, Google Sheets, and 60+ other apps. AutomateCraft detects what your workflow needs.",
+    description: "Connect WhatsApp, Slack, Google Sheets, and 60+ other apps so your agents can message, book, and update records.",
     href: "/integrations",
     cta: "View integrations",
     color: "text-violet-400",
@@ -40,7 +40,7 @@ const guides = [
   {
     icon: Shield,
     title: "Credits & Usage",
-    description: "How the credit system works, what each automation costs, and how to optimize your usage across workflows.",
+    description: "What building an agent costs, what its calls and chats cost, and how to spend credits wisely.",
     href: "/how-credits-work",
     cta: "View pricing",
     color: "text-amber-400",
@@ -50,24 +50,24 @@ const guides = [
 
 const faq = [
   {
-    q: "How does AutomateCraft generate automations?",
-    a: "You describe what you need in plain English. Our AI analyzes your intent, identifies the required integrations, and generates a complete automation blueprint — including triggers, actions, conditions, and error handling. Every step is visible before deployment.",
+    q: "How does AutomateCraft build an agent?",
+    a: "You describe the job in plain English — for example, “call new leads and book meetings.” AutomateCraft builds the agent's plan: what it says, what it asks, which tools it needs, and when it hands over to a human. You review and test it before it talks to anyone.",
   },
   {
-    q: "What is n8n and why do workflows run on it?",
-    a: "n8n is an open-source workflow automation runtime used by thousands of companies. We chose it because it's reliable, extensible, and gives you full visibility into execution. Your automations aren't locked into a proprietary system.",
+    q: "What can my agent actually do?",
+    a: "Chat agents answer customers on your website and WhatsApp. Voice and calling agents phone leads, book appointments, and follow up. Connect several agents as a team and they hand work to each other — a support agent can pass a hot lead to your sales agent, with full context.",
   },
   {
-    q: "Can I edit the automation after it's generated?",
-    a: "Yes. Every blueprint is fully reviewable before deployment. You can modify steps, change integrations, add conditions, or request regeneration with different parameters.",
+    q: "Can I edit my agent after it's built?",
+    a: "Yes. Change what it says, which tools it uses, or when it hands over to a human — just describe the change. Nothing goes live until you approve it.",
   },
   {
-    q: "What happens if a step fails during execution?",
-    a: "AutomateCraft includes built-in retry handling with smart backoff. Failed steps are logged with full context so you can diagnose and fix issues. You'll be notified immediately if a workflow needs attention.",
+    q: "What happens if my agent gets stuck?",
+    a: "Your agent retries, logs exactly what happened, and hands over to a human with the full conversation — so a customer is never left talking to a stuck agent. You'll be notified when it needs you.",
   },
   {
     q: "How do credits work?",
-    a: `Each step of a successful run costs ${STEP_COST} credit, an AI reply ${AI_REPLY_COST}, and building an automation ${AGENT_BUILD_COST} (its test run included). Previews and failures cost nothing. You get ${FREE_PLAN.signupCredits} free credits on signup.`,
+    a: `Each completed agent task costs ${STEP_COST} credit, an AI reply ${AI_REPLY_COST}, and building an agent ${AGENT_BUILD_COST} (its test run included). Previews and failures cost nothing. You get ${FREE_PLAN.signupCredits} free credits on signup.`,
   },
 ];
 
@@ -86,7 +86,7 @@ export default function DocsPage() {
             Learn AutomateCraft
           </h1>
           <p className="mt-4 text-[16px] leading-7 text-white/35 max-w-xl mx-auto">
-            Everything you need to describe, build, and deploy automations.
+            Everything you need to build agents that call, chat, and book for you.
           </p>
         </div>
 

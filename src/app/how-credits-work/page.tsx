@@ -51,7 +51,7 @@ export default function HowCreditsWorkPage() {
               <div>
                 <h2 className="text-2xl font-bold tracking-tight text-white mb-3">What is a credit?</h2>
                 <p className="text-white/60 leading-relaxed text-[16px] max-w-lg">
-                  A credit is a small unit of usage. Every time you create or run an automation, a few credits are consumed. Think of it like fuel — the more you use the system, the more credits you spend.
+                  A credit is a small unit of usage. Building an agent, and each call, chat, or task it completes, uses a few credits. Think of it like fuel — the more you use the system, the more credits you spend.
                 </p>
               </div>
             </div>
@@ -88,7 +88,7 @@ export default function HowCreditsWorkPage() {
                 </div>
                 
                 <p className="text-white/60 leading-relaxed text-[16px] mb-8 max-w-lg">
-                  You pay for what works: every step of a successful run costs {STEP_COST} credit, an AI chat reply {AI_REPLY_COST}, and building an automation {AGENT_BUILD_COST} (its test run included). Previews are free, and anything that fails costs 0.
+                  You pay for what works: every step of a successful run costs {STEP_COST} credit, an AI chat reply {AI_REPLY_COST}, and building an agent {AGENT_BUILD_COST} (its test run included). Previews are free, and anything that fails costs 0.
                 </p>
                 
                 <div className="space-y-4">
@@ -98,7 +98,7 @@ export default function HowCreditsWorkPage() {
                   </div>
                   <div className="flex items-center gap-3 p-3 rounded-xl bg-white/5 border border-white/5 hover:bg-white/10 transition-colors max-w-md">
                     <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
-                    <p className="text-[15px] text-white/80"><strong className="text-white font-semibold">Each step</strong> of a successful run costs {STEP_COST} credit</p>
+                    <p className="text-[15px] text-white/80"><strong className="text-white font-semibold">Each task your agent completes</strong> costs {STEP_COST} credit</p>
                   </div>
                 </div>
               </div>
@@ -111,7 +111,7 @@ export default function HowCreditsWorkPage() {
                   <div className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
                 </div>
                 
-                <h4 className="text-[11px] font-bold text-white/40 uppercase tracking-[0.2em] mb-6 text-center mt-2">Example Workflow Cost</h4>
+                <h4 className="text-[11px] font-bold text-white/40 uppercase tracking-[0.2em] mb-6 text-center mt-2">Example: what one agent task costs</h4>
                 
                 <div className="space-y-3">
                   <Reveal delay={0.1}>
