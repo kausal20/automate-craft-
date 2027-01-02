@@ -1,5 +1,4 @@
 import HeroSection from "@/components/HeroSection";
-import ProductProofSection from "@/components/home/ProductProofSection";
 import AgentTeamsSection from "@/components/home/AgentTeamsSection";
 import AgentTemplatesSection from "@/components/home/AgentTemplatesSection";
 import LiveAgentDemoSection from "@/components/home/LiveAgentDemoSection";
@@ -25,7 +24,6 @@ export default async function Home() {
       <LiveAgentDemoSection />
       <AgentTeamsSection />
       <AgentTemplatesSection />
-      <ProductProofSection />
     </>
   );
 

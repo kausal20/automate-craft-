@@ -156,7 +156,7 @@ export default function LiveAgentDemoSection() {
             </ul>
           </div>
 
-          <div className="relative overflow-hidden rounded-[24px] border border-white/[0.07] bg-[#101114] p-6">
+          <div className="relative flex flex-col overflow-hidden rounded-[24px] border border-white/[0.07] bg-[#101114] p-6">
             <motion.div
               aria-hidden="true"
               className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-accent/[0.1] blur-[70px]"
@@ -174,7 +174,7 @@ export default function LiveAgentDemoSection() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: reduceMotion ? 0 : 0.5, ease: [0.22, 1, 0.36, 1] }}
-                  className="relative mt-5"
+                  className="relative mt-5 flex flex-1 flex-col justify-center"
                 >
                   <p className="flex items-center gap-2 text-sm font-semibold text-white">
                     <motion.span
@@ -212,7 +212,7 @@ export default function LiveAgentDemoSection() {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
-                  className="relative mt-5 text-sm leading-6 text-white/40"
+                  className="relative mt-5 flex flex-1 items-center text-sm leading-6 text-white/40"
                 >
                   {PHASES[phase] === "typing"
                     ? "Listening to the job…"
